@@ -64,7 +64,9 @@ jobs:
         run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android Artifact Mode"
 
       - name: Apply Safenix changes
-        run: python3 safenix/scripts/apply_safenix.py firefox
+        run: |
+          git -C firefox apply ../safenix/patches/safenix-ui.patch
+          python3 safenix/scripts/apply_safenix.py firefox
 
       - name: Build
         working-directory: firefox
