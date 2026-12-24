@@ -1085,10 +1085,18 @@ index 00000000..62d73a78
 +    )
 +}
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/ui/Homepage.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/ui/Homepage.kt
-index 9b7249cc..54bbd634 100644
+index 9b7249cc..1362e0f6 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/ui/Homepage.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/ui/Homepage.kt
-@@ -151,7 +151,6 @@ internal fun Homepage(
+@@ -97,6 +97,7 @@ import org.mozilla.fenix.home.recentvisits.view.RecentVisitMenuItem
+ import org.mozilla.fenix.home.recentvisits.view.RecentlyVisited
+ import org.mozilla.fenix.home.sessioncontrol.CollectionInteractor
+ import org.mozilla.fenix.home.sessioncontrol.MessageCardInteractor
++import org.mozilla.fenix.home.safenix.SafenixStartPage
+ import org.mozilla.fenix.home.setup.ui.SetupChecklist
+ import org.mozilla.fenix.home.sports.ui.SportsWidget
+ import org.mozilla.fenix.home.store.HeaderState
+@@ -151,7 +152,6 @@ internal fun Homepage(
      modifier: Modifier = Modifier,
      contentFadeLength: Dp? = null,
  ) {
@@ -1096,7 +1104,7 @@ index 9b7249cc..54bbd634 100644
      var shortcutsDialogState by remember { mutableStateOf<DialogState>(DialogState.Closed) }
      val fadeLengthPx = with(LocalDensity.current) { contentFadeLength?.toPx() ?: 0f }
      val isSearchBarOverlaid by
-@@ -199,13 +198,7 @@ internal fun Homepage(
+@@ -199,13 +199,7 @@ internal fun Homepage(
                  )
              }
  
@@ -1111,7 +1119,7 @@ index 9b7249cc..54bbd634 100644
  
              if (state.firstFrameDrawn) {
                  with(state) {
-@@ -254,11 +247,11 @@ internal fun Homepage(
+@@ -254,11 +248,11 @@ internal fun Homepage(
                              }
  
                              if (topSiteState != null) {
@@ -1127,7 +1135,7 @@ index 9b7249cc..54bbd634 100644
                                          context.components.appStore.dispatch(
                                              ShortcutAction.AddShortcutSheetShown(
                                                  entryPoint = AddShortcutEntryPoint.HOMEPAGE
-@@ -266,7 +259,7 @@ internal fun Homepage(
+@@ -266,7 +260,7 @@ internal fun Homepage(
                                          )
                                          shortcutsDialogState = DialogState.AddShortcutBottomSheet
                                      },
@@ -1136,7 +1144,7 @@ index 9b7249cc..54bbd634 100644
                                          shortcutsDialogState = DialogState.EditShortcut(topSite = topSite)
                                      },
                                  )
-@@ -281,25 +274,6 @@ internal fun Homepage(
+@@ -281,25 +275,6 @@ internal fun Homepage(
                                  )
                              }
  
@@ -1162,7 +1170,7 @@ index 9b7249cc..54bbd634 100644
                              if (recentTabs != null) {
                                  RecentTabsSection(
                                      interactor = interactor,
-@@ -476,20 +450,6 @@ private fun BoxScope.MiddleSearchBarOverlay(
+@@ -476,20 +451,6 @@ private fun BoxScope.MiddleSearchBarOverlay(
      }
  }
  
@@ -1183,7 +1191,7 @@ index 9b7249cc..54bbd634 100644
  @Composable
  private fun BannerCardSection(
      shouldShowPrivacyNoticeBanner: Boolean,
-@@ -525,23 +485,6 @@ private fun BannerCardSection(
+@@ -525,23 +486,6 @@ private fun BannerCardSection(
      }
  }
  
