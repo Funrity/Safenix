@@ -1,0 +1,113 @@
+name: Build Safenix
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      variant:
+        type: choice
+        options: [debug, release]
+        default: debug
+
+env:
+  FIREFOX_REF: dda4d5c3661e65d2cf7f4fe65c3fc8b7b7c202df  # main, 2026-12-24
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      VARIANT: ${{ inputs.variant || 'debug' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: safenix
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+
+      - name: Clone Firefox
+        run: |
+          git init firefox
+          cd firefox
+          git remote add origin https://github.com/mozilla-firefox/firefox.git
+          git fetch --depth=200 origin "$FIREFOX_REF"
+          git checkout FETCH_HEAD
+
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.mozbuild
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.android/debug.keystore
+          key: safenix-${{ runner.os }}-${{ hashFiles('firefox/gradle/**', 'firefox/*.gradle') }}
+          restore-keys: safenix-${{ runner.os }}-
+
+      - name: Configure
+        working-directory: firefox
+        run: |
+          cat > mozconfig <<'CFG'
+          ac_add_options --enable-project=mobile/android
+          ac_add_options --enable-artifact-builds
+          ac_add_options --target=aarch64
+          mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/objdir
+          CFG
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g"
+            echo "org.gradle.workers.max=2"
+          } > ~/.gradle/gradle.properties
+
+      - name: Bootstrap
+        working-directory: firefox
+        run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android Artifact Mode"
+
+      - name: Apply Safenix changes
+        run: python3 safenix/scripts/apply_safenix.py firefox
+
+      - name: Build
+        working-directory: firefox
+        run: |
+          ./mach build
+          EXTRA=""
+          if [ "$VARIANT" = release ]; then EXTRA="-PdisableDebugSigning"; fi
+          ./mach gradle "fenix:assemble${VARIANT^}" $EXTRA
+
+      - name: Sign release
+        if: env.VARIANT == 'release'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Не задан секрет KEYSTORE_B64"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          BT=$(ls -d "$HOME"/.mozbuild/android-sdk-*/build-tools/* | sort -V | tail -1)
+          find firefox/objdir -path '*fenix*' -path '*apk*' -name '*arm64-v8a*release*unsigned.apk' | while read -r apk; do
+            out="${apk%-unsigned.apk}-signed.apk"
+            "$BT/zipalign" -f -p 4 "$apk" "$out"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD "$out"
+          done
+
+      - name: Collect and verify APK
+        run: |
+          mkdir dist
+          find firefox/objdir -path '*fenix*' -path '*apk*' -name '*arm64-v8a*.apk' \
+            ! -name '*unsigned*' ! -name '*androidTest*' -exec cp {} dist/ \;
+          BT=$(ls -d "$HOME"/.mozbuild/android-sdk-*/build-tools/* | sort -V | tail -1)
+          ls dist/*.apk
+          for apk in dist/*.apk; do
+            "$BT/aapt2" dump badging "$apk" | grep -q "package: name='com.funrity.safenix'"
+            "$BT/aapt2" dump badging "$apk" | grep -q "application-label:'Safenix'"
+            if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q sharedUserId; then
+              echo "В APK остался sharedUserId"; exit 1
+            fi
+          done
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: safenix-${{ env.VARIANT }}
+          path: dist/*.apk
+          if-no-files-found: error
