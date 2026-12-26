@@ -1446,21 +1446,112 @@ index a4c73ae7..9eee64e2 100644
          if (components.settings.showContileFeature) {
              components.core.macTopSitesUpdater.startPeriodicWork()
          }
-diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
-index f31ade95..1c3a13a5 100644
---- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
-+++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
-@@ -6,6 +6,9 @@
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarkFragment.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarkFragment.kt
+index c0f253cb..51244493 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarkFragment.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarkFragment.kt
+@@ -4,6 +4,8 @@
  
  package org.mozilla.fenix.bookmarks
  
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.navigation.NavOptions
+ import android.content.Intent
+ import android.os.Bundle
+ import android.view.LayoutInflater
+@@ -206,10 +208,12 @@ class BookmarkFragment : Fragment(), SystemInsetsPaddedFragment {
+         }
+         return content {
+             FirefoxTheme {
+-                BookmarksScreen(
+-                    buildStore = buildStore,
+-                    appStore = requireComponents.appStore,
+-                )
++                CompositionLocalProvider(LocalSafenixShowHistory provides ::showHistory) {
++                    BookmarksScreen(
++                        buildStore = buildStore,
++                        appStore = requireComponents.appStore,
++                    )
++                }
+             }
+         }
+     }
+@@ -230,6 +234,15 @@ class BookmarkFragment : Fragment(), SystemInsetsPaddedFragment {
+         }
+     }
+ 
++    private fun showHistory() {
++        findNavController()
++            .navigate(
++                R.id.action_global_historyFragment,
++                null,
++                NavOptions.Builder().setPopUpTo(R.id.bookmarkFragment, true).build(),
++            )
++    }
++
+     private fun buildToolbarStore() =
+         fragmentStore(BrowserToolbarState(mode = Mode.EDIT)) {
+                 val lifecycleScope = viewLifecycleOwner.lifecycle.coroutineScope
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
+index f31ade95..4eef9d91 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
+@@ -6,6 +6,15 @@
+ 
+ package org.mozilla.fenix.bookmarks
+ 
++import androidx.compose.material3.CenterAlignedTopAppBar
++import androidx.compose.runtime.staticCompositionLocalOf
++import org.mozilla.fenix.library.SafenixLibraryBottomBar
++import org.mozilla.fenix.library.SafenixLibrarySearchField
++import org.mozilla.fenix.library.SafenixLibraryTab
++import org.mozilla.fenix.library.SafenixSheetHeader
 +import androidx.compose.ui.draw.clip
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.foundation.background
  import androidx.activity.compose.BackHandler
  import androidx.compose.foundation.Image
  import androidx.compose.foundation.clickable
-@@ -359,7 +362,8 @@ private fun BookmarksSearchListContent(
+@@ -284,16 +293,6 @@ private fun BookmarksList(store: BookmarksStore) {
+                 }
+             }
+         },
+-        floatingActionButton = {
+-            if (state.canEnterSearch) {
+-                FloatingActionButton(
+-                    modifier = Modifier.onPlaced { fabHeight.intValue = it.size.height },
+-                    icon = painterResource(iconsR.drawable.mozac_ic_search_24),
+-                    contentDescription = stringResource(R.string.bookmark_search_button_content_description),
+-                    onClick = { store.dispatch(SearchAction.SearchClicked) },
+-                )
+-            }
+-        },
+         topBar = {
+             if (state.isSearching) {
+                 BookmarksSearchTopBar(
+@@ -306,7 +305,20 @@ private fun BookmarksList(store: BookmarksStore) {
+                     keyboardController = keyboardController,
+                 )
+             } else {
+-                BookmarksListTopBar(store = store)
++                Column {
++                    BookmarksListTopBar(store = store)
++                    if (state.selectedItems.isEmpty() && state.canEnterSearch) {
++                        SafenixLibrarySearchField(
++                            hint = stringResource(R.string.safenix_search_bookmarks),
++                            onClick = { store.dispatch(SearchAction.SearchClicked) },
++                        )
++                    }
++                }
++            }
++        },
++        bottomBar = {
++            if (!state.isSearching && state.selectedItems.isEmpty()) {
++                SafenixBookmarksBottomBar(store = store)
+             }
+         },
+     ) { paddingValues ->
+@@ -359,7 +371,8 @@ private fun BookmarksSearchListContent(
                  url = item.previewImageUrl,
                  description = UrlStringUtils.toLosslessDisplayUrl(item.url),
                  onClick = { onBookmarkClicked(item) },
@@ -1470,7 +1561,7 @@ index f31ade95..1c3a13a5 100644
              )
          }
      }
-@@ -407,7 +411,7 @@ private fun BookmarksListContent(
+@@ -407,7 +420,7 @@ private fun BookmarksListContent(
                          onClick = { dispatcher.invoke(FolderClicked(item)) },
                          beforeIconPainter = painterResource(iconsR.drawable.mozac_ic_folder_24),
                          modifier =
@@ -1479,7 +1570,7 @@ index f31ade95..1c3a13a5 100644
                                      if (inSelectionMode) {
                                          selected = isSelected
                                      }
-@@ -435,7 +439,7 @@ private fun BookmarksListContent(
+@@ -435,7 +448,7 @@ private fun BookmarksListContent(
                          onLongClick = { dispatcher.invoke(FolderLongClicked(item)) },
                          beforeIconPainter = painterResource(iconsR.drawable.mozac_ic_folder_24),
                          modifier =
@@ -1488,7 +1579,7 @@ index f31ade95..1c3a13a5 100644
                                      if (inSelectionMode) {
                                          selected = isSelected
                                      }
-@@ -495,7 +499,7 @@ private fun BookmarksListContent(
+@@ -495,7 +508,7 @@ private fun BookmarksListContent(
                      onClick = { dispatcher.invoke(BookmarkClicked(item)) },
                      onLongClick = { dispatcher.invoke(BookmarkLongClicked(item)) },
                      modifier =
@@ -1497,7 +1588,156 @@ index f31ade95..1c3a13a5 100644
                                  if (inSelectionMode) {
                                      selected = isSelected
                                  }
-@@ -1249,6 +1253,13 @@ private fun FolderListOverflowMenu(
+@@ -637,8 +650,26 @@ private fun BookmarksListTopBar(store: BookmarksStore) {
+         }
+     val iconColor = textColor
+ 
++    val isAtRoot by remember {
++        store.stateFlow.map { store.state.currentFolder.isMobileRoot }
++    }
++        .collectAsState(store.state.currentFolder.isMobileRoot)
++    val showHistory = LocalSafenixShowHistory.current
++
++    if (isAtRoot && selectedItems.isEmpty()) {
++        Column {
++            SafenixSheetHeader(
++                title = folderTitle,
++                selected = SafenixLibraryTab.BOOKMARKS,
++                onSelect = { showHistory() },
++                onDone = { store.dispatch(CloseClicked) },
++            )
++        }
++        return
++    }
++
+     Box {
+-        TopAppBar(
++        CenterAlignedTopAppBar(
+             modifier =
+                 Modifier.semantics {
+                     testTagsAsResourceId = true
+@@ -840,6 +871,7 @@ private fun BookmarksListTopBarActionsFolderSelections(
+ }
+ 
+ @Composable
++@Suppress("UNUSED_PARAMETER", "UnusedParameter")
+ private fun BookmarksListTopBarActionsNoSelection(
+     store: BookmarksStore,
+     iconColor: Color,
+@@ -847,67 +879,67 @@ private fun BookmarksListTopBarActionsNoSelection(
+     isCurrentFolderDesktopRoot: Boolean,
+     isCurrentFolderMobileRoot: Boolean,
+ ) {
+-    Box {
++    if (!isCurrentFolderMobileRoot) {
+         IconButton(
+-            onClick = {
+-                store.dispatch(BookmarksListMenuAction.SortMenu.SortMenuButtonClicked)
+-            },
+-            contentDescription = stringResource(R.string.bookmark_sort_menu_content_desc),
++            onClick = { store.dispatch(CloseClicked) },
++            contentDescription = stringResource(R.string.bookmark_close_button_content_description),
+         ) {
+             Icon(
+-                painter = painterResource(iconsR.drawable.mozac_ic_sort_24),
++                painter = painterResource(iconsR.drawable.mozac_ic_cross_24),
+                 contentDescription = null,
+-                tint = iconColor,
++                tint = MaterialTheme.colorScheme.onSurface,
+             )
+         }
++    }
++}
+ 
+-        BookmarkSortOverflowMenu(
+-            showMenu = showSortMenu,
+-            onDismissRequest = {
+-                store.dispatch(BookmarksListMenuAction.SortMenu.SortMenuDismissed)
+-            },
+-            store = store,
+-        )
++/** Opens the history half of the library sheet. */
++internal val LocalSafenixShowHistory = staticCompositionLocalOf<() -> Unit> { {} }
++
++@Composable
++private fun SafenixBookmarksBottomBar(store: BookmarksStore) {
++    val sortMenuShown by remember { store.stateFlow.map { it.sortMenuShown } }.collectAsState(store.state.sortMenuShown)
++    val isDesktopRoot by remember {
++        store.stateFlow.map { store.state.currentFolder.isDesktopRoot }
+     }
++        .collectAsState(store.state.currentFolder.isDesktopRoot)
+ 
+-    if (!isCurrentFolderDesktopRoot) {
+-        IconButton(
+-            onClick = { store.dispatch(AddFolderClicked) },
+-            contentDescription = stringResource(R.string.bookmark_add_new_folder_button_content_description),
+-        ) {
+-            Icon(
+-                painter = painterResource(iconsR.drawable.mozac_ic_folder_add_24),
+-                contentDescription = null,
+-                tint = iconColor,
+-            )
++    SafenixLibraryBottomBar {
++        Box {
++            if (!isDesktopRoot) {
++                androidx.compose.material3.TextButton(onClick = { store.dispatch(AddFolderClicked) }) {
++                    Text(stringResource(R.string.safenix_new_folder))
++                }
++            }
+         }
+-    }
++        if (store.state.showBookmarksImport && store.state.currentFolder.isMobileRoot) {
++            Box {
++                IconButton(
++                    onClick = { store.dispatch(RootOverflowMenuClicked) },
++                    contentDescription = stringResource(R.string.bookmark_import_bookmarks_button_content_description),
++                ) {
++                    Icon(
++                        painter = painterResource(iconsR.drawable.mozac_ic_ellipsis_horizontal_24),
++                        contentDescription = null,
++                        tint = MaterialTheme.colorScheme.primary,
++                    )
++                }
+ 
+-    if (!isCurrentFolderMobileRoot) {
+-        IconButton(
+-            onClick = { store.dispatch(CloseClicked) },
+-            contentDescription = stringResource(R.string.bookmark_close_button_content_description),
+-        ) {
+-            Icon(
+-                painter = painterResource(iconsR.drawable.mozac_ic_cross_24),
+-                contentDescription = null,
+-                tint = MaterialTheme.colorScheme.onSurface,
+-            )
++                RootBookmarksOverflowMenu(store)
++            }
+         }
+-    } else if (store.state.showBookmarksImport) {
+         Box {
+-            IconButton(
+-                onClick = { store.dispatch(RootOverflowMenuClicked) },
+-                contentDescription = stringResource(R.string.bookmark_import_bookmarks_button_content_description),
++            androidx.compose.material3.TextButton(
++                onClick = { store.dispatch(BookmarksListMenuAction.SortMenu.SortMenuButtonClicked) },
+             ) {
+-                Icon(
+-                    painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
+-                    contentDescription = null,
+-                    tint = MaterialTheme.colorScheme.onSurface,
+-                )
++                Text(stringResource(R.string.safenix_sort))
+             }
+ 
+-            RootBookmarksOverflowMenu(store)
++            BookmarkSortOverflowMenu(
++                showMenu = sortMenuShown,
++                onDismissRequest = { store.dispatch(BookmarksListMenuAction.SortMenu.SortMenuDismissed) },
++                store = store,
++            )
+         }
+     }
+ }
+@@ -1249,6 +1281,13 @@ private fun FolderListOverflowMenu(
      )
  }
  
@@ -1917,7 +2157,7 @@ index 00000000..80dfdd49
 +/** The bookmarks button of the bottom bar was tapped. */
 +internal data object SafenixOpenBookmarks : BrowserToolbarEvent
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt
-index b4d54bc9..9285ddbe 100644
+index b4d54bc9..05a66719 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt
 @@ -4,6 +4,10 @@
@@ -1931,7 +2171,22 @@ index b4d54bc9..9285ddbe 100644
  import android.content.Context
  import androidx.activity.compose.BackHandler
  import androidx.compose.foundation.Image
-@@ -502,6 +506,14 @@ private fun DownloadsContent(
+@@ -177,7 +181,13 @@ fun DownloadsScreen(
+                     }
+                 },
+                 navigationIcon = {
+-                    if (!uiState.isSearchFieldVisible) {
++                    if (!uiState.isSearchFieldVisible && uiState.mode !is Mode.Editing) {
++                        androidx.compose.material3.TextButton(
++                            onClick = { downloadsStore.dispatch(DownloadUIAction.NavigationIconClicked) },
++                        ) {
++                            Text(stringResource(R.string.safenix_done))
++                        }
++                    } else if (!uiState.isSearchFieldVisible) {
+                         IconButton(
+                             onClick = {
+                                 downloadsStore.dispatch(DownloadUIAction.NavigationIconClicked)
+@@ -502,6 +512,14 @@ private fun DownloadsContent(
                          modifier =
                              Modifier.animateItem()
                                  .width(FirefoxTheme.layout.size.containerMaxWidth)
@@ -1946,7 +2201,7 @@ index b4d54bc9..9285ddbe 100644
                                  .testTag("${DownloadsListTestTag.DOWNLOADS_LIST_ITEM}.${listItem.fileName}"),
                      )
  
-@@ -514,6 +526,14 @@ private fun DownloadsContent(
+@@ -514,6 +532,14 @@ private fun DownloadsContent(
      }
  }
  
@@ -1961,6 +2216,40 @@ index b4d54bc9..9285ddbe 100644
  @Composable
  private fun HeaderListItem(
      headerItem: HeaderItem,
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsTopAppBar.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsTopAppBar.kt
+index 70223d9f..5939b8f9 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsTopAppBar.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsTopAppBar.kt
+@@ -4,6 +4,7 @@
+ 
+ package org.mozilla.fenix.downloads.listscreen
+ 
++import androidx.compose.material3.CenterAlignedTopAppBar
+ import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+@@ -39,7 +40,7 @@ internal fun DownloadsTopAppBar(
+     title: @Composable () -> Unit,
+     actions: @Composable () -> Unit,
+ ) {
+-    TopAppBar(
++    CenterAlignedTopAppBar(
+         title = {
+             title()
+         },
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/ext/Activity.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/ext/Activity.kt
+index 233e51bf..94fbbbd3 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/ext/Activity.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/ext/Activity.kt
+@@ -221,7 +221,7 @@ fun Activity.setNavigationIcon(@DrawableRes icon: Int) {
+         it.setDisplayHomeAsUpEnabled(true)
+         val navigationIcon =
+             AppCompatResources.getDrawable(this, icon)?.apply {
+-                setTint(getColorFromAttr(materialR.attr.colorOnSurface))
++                setTint(getColorFromAttr(androidx.appcompat.R.attr.colorPrimary))
+             }
+         it.setHomeAsUpIndicator(navigationIcon)
+         it.setHomeActionContentDescription(R.string.action_bar_up_description)
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/safenix/SafenixStartPage.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/safenix/SafenixStartPage.kt
 new file mode 100644
 index 00000000..7b09ed37
@@ -2634,6 +2923,285 @@ index f6de688a..d6648ae0 100644
              actionButton =
                  MenuItemActionButton(
                      icon = iconsR.drawable.mozac_ic_chevron_right_24,
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/SafenixLibraryHeader.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/SafenixLibraryHeader.kt
+new file mode 100644
+index 00000000..57005764
+--- /dev/null
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/SafenixLibraryHeader.kt
+@@ -0,0 +1,147 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++package org.mozilla.fenix.library
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import mozilla.components.ui.icons.R as iconsR
++import org.mozilla.fenix.R
++
++/** Which half of the Safari-like library sheet is open. */
++internal enum class SafenixLibraryTab {
++    BOOKMARKS,
++    HISTORY,
++}
++
++/** Centered title with "Done" on the right, and the bookmarks / history switch underneath. */
++@Composable
++internal fun SafenixSheetHeader(
++    title: String,
++    selected: SafenixLibraryTab,
++    onSelect: (SafenixLibraryTab) -> Unit,
++    onDone: () -> Unit,
++) {
++    Box(Modifier.fillMaxWidth().height(52.dp)) {
++        Text(
++            text = title,
++            modifier = Modifier.align(Alignment.Center),
++            style = MaterialTheme.typography.titleMedium,
++            fontWeight = FontWeight.SemiBold,
++            color = MaterialTheme.colorScheme.onSurface,
++        )
++        TextButton(onClick = onDone, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) {
++            Text(text = stringResource(R.string.safenix_done), fontWeight = FontWeight.SemiBold)
++        }
++    }
++    Row(
++        modifier =
++            Modifier.fillMaxWidth()
++                .padding(horizontal = 16.dp, vertical = 4.dp)
++                .height(34.dp)
++                .clip(RoundedCornerShape(9.dp))
++                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
++                .padding(2.dp),
++    ) {
++        SafenixLibraryTab.entries.forEach { tab ->
++            val (icon, label) =
++                when (tab) {
++                    SafenixLibraryTab.BOOKMARKS -> R.drawable.safenix_ic_book_24 to R.string.library_bookmarks
++                    SafenixLibraryTab.HISTORY -> iconsR.drawable.mozac_ic_history_24 to R.string.library_history
++                }
++            Box(
++                modifier =
++                    Modifier.weight(1f)
++                        .height(30.dp)
++                        .clip(RoundedCornerShape(7.dp))
++                        .background(
++                            if (tab == selected) {
++                                MaterialTheme.colorScheme.surfaceContainerHighest
++                            } else {
++                                MaterialTheme.colorScheme.surfaceContainerHigh
++                            }
++                        )
++                        .clickable { if (tab != selected) onSelect(tab) },
++                contentAlignment = Alignment.Center,
++            ) {
++                Icon(
++                    painter = painterResource(icon),
++                    contentDescription = stringResource(label),
++                    modifier = Modifier.size(18.dp),
++                    tint = MaterialTheme.colorScheme.onSurface,
++                )
++            }
++        }
++    }
++}
++
++/** The grey search field that opens the existing search. */
++@Composable
++internal fun SafenixLibrarySearchField(
++    hint: String,
++    onClick: () -> Unit,
++) {
++    Row(
++        modifier =
++            Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
++                .fillMaxWidth()
++                .height(36.dp)
++                .clip(RoundedCornerShape(10.dp))
++                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
++                .clickable(onClick = onClick)
++                .padding(horizontal = 8.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Icon(
++            painter = painterResource(iconsR.drawable.mozac_ic_search_24),
++            contentDescription = null,
++            modifier = Modifier.size(18.dp),
++            tint = MaterialTheme.colorScheme.onSurfaceVariant,
++        )
++        Spacer(Modifier.width(6.dp))
++        Text(
++            text = hint,
++            style = MaterialTheme.typography.bodyLarge,
++            color = MaterialTheme.colorScheme.onSurfaceVariant,
++        )
++    }
++}
++
++/** Bottom bar with a text button at each end. */
++@Composable
++internal fun SafenixLibraryBottomBar(content: @Composable () -> Unit) {
++    Row(
++        modifier =
++            Modifier.fillMaxWidth()
++                .background(MaterialTheme.colorScheme.surface)
++                .padding(horizontal = 8.dp)
++                .height(52.dp),
++        horizontalArrangement = Arrangement.SpaceBetween,
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        content()
++    }
++}
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt
+index 74e5ad62..b7fa2e32 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt
+@@ -4,6 +4,15 @@
+ 
+ package org.mozilla.fenix.library.history
+ 
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.ui.res.stringResource
++import mozilla.appservices.places.BookmarkRoot
++import org.mozilla.fenix.library.SafenixLibraryBottomBar
++import org.mozilla.fenix.library.SafenixLibrarySearchField
++import org.mozilla.fenix.library.SafenixLibraryTab
++import org.mozilla.fenix.library.SafenixSheetHeader
+ import android.app.Dialog
+ import android.content.DialogInterface
+ import android.content.Intent
+@@ -274,7 +283,12 @@ class HistoryFragment :
+         voiceSearchFeature = VoiceSearchFeature.register(this, voiceSearchLauncher)
+         lensFeature = LensFeature.register(this, lensLauncher, lensCameraPermissionLauncher)
+ 
++        setUpSafenixSheet()
++
+         consumeFrom(historyStore) {
++            if (context?.components?.appStore?.state?.searchState?.isSearchActive != true) {
++                updateSheetToolbar()
++            }
+             historyView?.update(it)
+             updateDeleteMenuItemView(!it.isEmpty)
+         }
+@@ -288,6 +302,74 @@ class HistoryFragment :
+         startStateBindings()
+     }
+ 
++    /** The activity toolbar is only needed while items are selected. */
++    private fun updateSheetToolbar() {
++        val actionBar = (activity as NavHostActivity).getSupportActionBarAndInflateIfNecessary()
++        if (historyStore.state.mode is HistoryFragmentState.Mode.Editing) {
++            actionBar.show()
++        } else {
++            actionBar.hide()
++        }
++    }
++
++    private fun setUpSafenixSheet() {
++        binding.safenixHistoryHeader.setContent {
++            FirefoxTheme {
++                Surface {
++                    val mode = historyStore.observeAsComposableState { it.mode }.value
++                    val searching =
++                        requireComponents.appStore.observeAsComposableState { it.searchState.isSearchActive }.value
++                    if (mode !is HistoryFragmentState.Mode.Editing && !searching) {
++                        Column {
++                            SafenixSheetHeader(
++                                title = stringResource(R.string.library_history),
++                                selected = SafenixLibraryTab.HISTORY,
++                                onSelect = { showBookmarks() },
++                                onDone = { findNavController().popBackStack() },
++                            )
++                            SafenixLibrarySearchField(
++                                hint = stringResource(R.string.safenix_search_history),
++                                onClick = {
++                                    historyStore.dispatch(SearchClicked)
++                                    handleShowingSearchUX()
++                                },
++                            )
++                        }
++                    }
++                }
++            }
++        }
++        binding.safenixHistoryBottom.setContent {
++            FirefoxTheme {
++                val state = historyStore.observeAsComposableState { it }.value
++                val searching =
++                    requireComponents.appStore.observeAsComposableState { it.searchState.isSearchActive }.value
++                if (state.mode !is HistoryFragmentState.Mode.Editing && !searching) {
++                    SafenixLibraryBottomBar {
++                        Box {}
++                        TextButton(
++                            onClick = {
++                                DeleteConfirmationDialogFragment(onDeleteTimeRange = ::onDeleteTimeRange)
++                                    .show(childFragmentManager, null)
++                            },
++                            enabled = !state.isEmpty,
++                        ) {
++                            Text(stringResource(R.string.safenix_clear))
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    private fun showBookmarks() {
++        findNavController()
++            .navigate(
++                HistoryFragmentDirections.actionGlobalBookmarkFragment(BookmarkRoot.Mobile.id),
++                NavOptions.Builder().setPopUpTo(R.id.historyFragment, true).build(),
++            )
++    }
++
+     private fun startStateBindings() {
+         menuBinding.start()
+     }
+@@ -312,7 +394,7 @@ class HistoryFragment :
+         if (isSearchActive) {
+             handleShowingSearchUX()
+         } else {
+-            (activity as NavHostActivity).getSupportActionBarAndInflateIfNecessary().show()
++            updateSheetToolbar()
+         }
+     }
+ 
+@@ -526,7 +608,7 @@ class HistoryFragment :
+         focusManager.clearFocus()
+         keyboardController?.hide()
+ 
+-        (activity as NavHostActivity).getSupportActionBarAndInflateIfNecessary().show()
++        updateSheetToolbar()
+         binding.historyLayout.updateLayoutParams {
+             (this as? ViewGroup.MarginLayoutParams)?.topMargin = 0
+         }
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt
 index 2a3755f5..bc034511 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt
@@ -11492,6 +12060,41 @@ index 00000000..24180cc6
 +    <solid android:color="@color/fx_mobile_surface_bright" />
 +    <corners android:radius="12dp" />
 +</shape>
+diff --git a/mobile/android/fenix/app/src/main/res/layout/fragment_history.xml b/mobile/android/fenix/app/src/main/res/layout/fragment_history.xml
+index c9bea080..ddb24683 100644
+--- a/mobile/android/fenix/app/src/main/res/layout/fragment_history.xml
++++ b/mobile/android/fenix/app/src/main/res/layout/fragment_history.xml
+@@ -10,10 +10,27 @@
+     android:layout_height="match_parent"
+     tools:context="org.mozilla.fenix.library.history.HistoryFragment" >
+ 
+-    <FrameLayout
+-        android:id="@+id/historyLayout"
++    <LinearLayout
+         android:layout_width="match_parent"
+-        android:layout_height="match_parent" />
++        android:layout_height="match_parent"
++        android:orientation="vertical">
++
++        <androidx.compose.ui.platform.ComposeView
++            android:id="@+id/safenix_history_header"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content" />
++
++        <FrameLayout
++            android:id="@+id/historyLayout"
++            android:layout_width="match_parent"
++            android:layout_height="0dp"
++            android:layout_weight="1" />
++
++        <androidx.compose.ui.platform.ComposeView
++            android:id="@+id/safenix_history_bottom"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content" />
++    </LinearLayout>
+ 
+     <ViewStub
+         android:id="@+id/compose_view_stub"
 diff --git a/mobile/android/fenix/app/src/main/res/layout/history_list_item.xml b/mobile/android/fenix/app/src/main/res/layout/history_list_item.xml
 index d91b8ddc..786f1f69 100644
 --- a/mobile/android/fenix/app/src/main/res/layout/history_list_item.xml
@@ -11517,6 +12120,35 @@ index d91b8ddc..786f1f69 100644
 +        android:background="@drawable/safenix_row_card"
 +        android:clipToOutline="true" />
  </LinearLayout>
+diff --git a/mobile/android/fenix/app/src/main/res/layout/navigation_toolbar.xml b/mobile/android/fenix/app/src/main/res/layout/navigation_toolbar.xml
+index 1d30420a..1b2c3959 100644
+--- a/mobile/android/fenix/app/src/main/res/layout/navigation_toolbar.xml
++++ b/mobile/android/fenix/app/src/main/res/layout/navigation_toolbar.xml
+@@ -2,7 +2,7 @@
+ <!-- This Source Code Form is subject to the terms of the Mozilla Public
+    - License, v. 2.0. If a copy of the MPL was not distributed with this
+    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+-<androidx.appcompat.widget.Toolbar
++<com.google.android.material.appbar.MaterialToolbar
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+@@ -14,7 +14,8 @@
+     app:titleMarginEnd="16dp"
+     app:titleTextAppearance="@style/AppBarTitleTextStyle"
+     android:background="?attr/colorSurface"
+-    android:elevation="8dp"
++    android:elevation="0dp"
++    app:titleCentered="true"
+     tools:ignore="Overdraw">
+ 
+     <FrameLayout
+@@ -23,4 +24,4 @@
+         android:layout_height="wrap_content"
+         android:visibility="gone"/>
+ 
+-</androidx.appcompat.widget.Toolbar>
++</com.google.android.material.appbar.MaterialToolbar>
 diff --git a/mobile/android/fenix/app/src/main/res/mipmap-anydpi-v26/safenix_launcher.xml b/mobile/android/fenix/app/src/main/res/mipmap-anydpi-v26/safenix_launcher.xml
 new file mode 100644
 index 00000000..c775410f
@@ -11808,10 +12440,10 @@ index d6e8d126..b3277216 100644
  </resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml b/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml
 new file mode 100644
-index 00000000..709b8030
+index 00000000..56f0f091
 --- /dev/null
 +++ b/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,24 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="safenix_favorites">Избранное</string>
@@ -11830,6 +12462,11 @@ index 00000000..709b8030
 +    <string name="safenix_page_synced">С устройств</string>
 +    <string name="safenix_tabs">Вкладки</string>
 +    <string name="safenix_search_tabs">Поиск вкладок</string>
++    <string name="safenix_search_bookmarks">Поиск в закладках</string>
++    <string name="safenix_search_history">Поиск в истории</string>
++    <string name="safenix_new_folder">Новая папка</string>
++    <string name="safenix_sort">Сортировка</string>
++    <string name="safenix_clear">Очистить</string>
 +</resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values-ru/strings.xml b/mobile/android/fenix/app/src/main/res/values-ru/strings.xml
 index 03761aed..9b239c69 100644
@@ -12051,10 +12688,10 @@ index f080d0ff..41bcafeb 100644
      <string name="pref_key_current_wallpaper_card_color_dark" translatable="false">pref_key_current_wallpaper_card_color_dark</string>
 diff --git a/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml b/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml
 new file mode 100644
-index 00000000..1eb27170
+index 00000000..a6b33a6c
 --- /dev/null
 +++ b/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,24 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="safenix_favorites">Favorites</string>
@@ -12073,6 +12710,11 @@ index 00000000..1eb27170
 +    <string name="safenix_page_synced">From devices</string>
 +    <string name="safenix_tabs">Tabs</string>
 +    <string name="safenix_search_tabs">Search Tabs</string>
++    <string name="safenix_search_bookmarks">Search Bookmarks</string>
++    <string name="safenix_search_history">Search History</string>
++    <string name="safenix_new_folder">New Folder</string>
++    <string name="safenix_sort">Sort</string>
++    <string name="safenix_clear">Clear</string>
 +</resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values/strings.xml b/mobile/android/fenix/app/src/main/res/values/strings.xml
 index 428a97b2..74ce1a5d 100644
