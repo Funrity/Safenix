@@ -233,13 +233,15 @@ index 935469de..65e19953 100644
  
  /** Returns an OLED dark Material color scheme mapped from Acorn. */
 diff --git a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt
-index 19c2ae2c..45ca7c25 100644
+index 19c2ae2c..f51ab2d0 100644
 --- a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt
 +++ b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt
-@@ -4,6 +4,10 @@
+@@ -4,6 +4,12 @@
  
  package mozilla.components.compose.browser.toolbar
  
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.width
 +import androidx.compose.ui.res.stringResource
 +import androidx.compose.material3.Text
 +import androidx.compose.foundation.shape.RoundedCornerShape
@@ -247,7 +249,7 @@ index 19c2ae2c..45ca7c25 100644
  import androidx.appcompat.content.res.AppCompatResources
  import androidx.compose.foundation.background
  import androidx.compose.foundation.layout.Box
-@@ -92,12 +96,15 @@ fun BrowserEditToolbar(
+@@ -92,15 +98,22 @@ fun BrowserEditToolbar(
                      testTagsAsResourceId = true
                  }
          ) {
@@ -267,7 +269,14 @@ index 19c2ae2c..45ca7c25 100644
                          .background(color = MaterialTheme.colorScheme.surfaceContainerHighest),
                  verticalAlignment = Alignment.CenterVertically,
              ) {
-@@ -122,6 +129,7 @@ fun BrowserEditToolbar(
++                if (editActionsStart.isEmpty()) {
++                    Spacer(modifier = Modifier.width(12.dp))
++                }
++
+                 ActionContainer(
+                     actions = editActionsStart,
+                     onInteraction = onInteraction,
+@@ -122,6 +135,7 @@ fun BrowserEditToolbar(
                      onInteraction = onInteraction,
                  )
              }
@@ -368,20 +377,21 @@ index 49b166cf..5d07b91a 100644
          }
  
 diff --git a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ui/FullDisplayToolbar.kt b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ui/FullDisplayToolbar.kt
-index 984ddc5b..9417a356 100644
+index 984ddc5b..3231b62f 100644
 --- a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ui/FullDisplayToolbar.kt
 +++ b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/ui/FullDisplayToolbar.kt
-@@ -4,6 +4,9 @@
+@@ -4,6 +4,10 @@
  
  package mozilla.components.compose.browser.toolbar.ui
  
++import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.ui.draw.shadow
 +import androidx.compose.foundation.border
 +import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.foundation.background
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Row
-@@ -108,10 +111,16 @@ internal fun FullDisplayToolbar(
+@@ -108,10 +112,16 @@ internal fun FullDisplayToolbar(
                                          Bottom -> if (browserActionsEnd.isEmpty()) 0.dp else toolbarPadding
                                      },
                              )
@@ -401,7 +411,62 @@ index 984ddc5b..9417a356 100644
                              )
                              .padding(
                                  start =
-@@ -170,7 +179,7 @@ internal fun FullDisplayToolbar(
+@@ -132,23 +142,42 @@ internal fun FullDisplayToolbar(
+                 ) {
+                     if (pageActionsStart.isNotEmpty()) {
+                         ActionContainer(
+-                            actions = pageActionsStart,
++                            actions = pageActionsStart.take(1),
+                             onInteraction = onInteraction,
+                             modifier = pageActionsStartModifier,
+                         )
+                     }
+ 
+-                    Origin(
+-                        hint = pageOrigin.hint,
+-                        modifier = Modifier.height(56.dp).weight(1f).testTag(ADDRESSBAR_URL_BOX).then(originModifier),
+-                        url = pageOrigin.url,
+-                        title = pageOrigin.title,
+-                        textGravity = pageOrigin.textGravity,
+-                        contextualMenuOptions = pageOrigin.contextualMenuOptions,
+-                        onClick = pageOrigin.onClick,
+-                        onLongClick = pageOrigin.onLongClick,
+-                        onInteraction = onInteraction,
+-                    )
++                    // The remaining start actions (the site security lock) sit right next to the address.
++                    Row(
++                        modifier = Modifier.weight(1f),
++                        horizontalArrangement = Arrangement.Center,
++                        verticalAlignment = Alignment.CenterVertically,
++                    ) {
++                        val addressActions = pageActionsStart.drop(1)
++                        if (addressActions.isNotEmpty()) {
++                            ActionContainer(
++                                actions = addressActions,
++                                onInteraction = onInteraction,
++                            )
++                        }
++
++                        Origin(
++                            hint = pageOrigin.hint,
++                            modifier =
++                                Modifier.height(56.dp)
++                                    .weight(1f, fill = addressActions.isEmpty())
++                                    .testTag(ADDRESSBAR_URL_BOX)
++                                    .then(originModifier),
++                            url = pageOrigin.url,
++                            title = pageOrigin.title,
++                            textGravity = pageOrigin.textGravity,
++                            contextualMenuOptions = pageOrigin.contextualMenuOptions,
++                            onClick = pageOrigin.onClick,
++                            onLongClick = pageOrigin.onLongClick,
++                            onInteraction = onInteraction,
++                        )
++                    }
+ 
+                     if (pageActionsEnd.isNotEmpty()) {
+                         ActionContainer(
+@@ -170,7 +199,7 @@ internal fun FullDisplayToolbar(
                  }
              }
  
@@ -619,6 +684,126 @@ index 601125d2..f6542022 100644
              when (it) {
                  is StandardMenuItem ->
                      MenuListItem(
+diff --git a/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapter.kt b/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapter.kt
+index 61101c73..dae3234a 100644
+--- a/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapter.kt
++++ b/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapter.kt
+@@ -4,6 +4,7 @@
+ 
+ package mozilla.components.feature.addons.ui
+ 
++import androidx.appcompat.widget.SwitchCompat
+ import android.annotation.SuppressLint
+ import android.content.Context
+ import android.graphics.Paint
+@@ -285,6 +286,15 @@ class AddonsManagerAdapter(
+         }
+ 
+         holder.addButton.isInvisible = addon.isInstalled()
++
++        val enabledSwitch = holder.itemView.findViewById<SwitchCompat>(R.id.add_on_switch)
++        enabledSwitch?.setOnCheckedChangeListener(null)
++        enabledSwitch?.isVisible = addon.isInstalled() && !addon.isDisabledAsUnsupported()
++        enabledSwitch?.isChecked = addon.isEnabled()
++        enabledSwitch?.contentDescription = addonName
++        enabledSwitch?.setOnCheckedChangeListener { _, isChecked ->
++            addonsManagerDelegate.onAddonEnabledChanged(addon, isChecked)
++        }
+         holder.addButton.contentDescription =
+             context.getString(
+                 R.string.mozac_feature_addons_install_addon_content_description_2,
+diff --git a/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapterDelegate.kt b/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapterDelegate.kt
+index 90de9f7c..3cd35df3 100644
+--- a/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapterDelegate.kt
++++ b/mobile/android/android-components/components/feature/addons/src/main/java/mozilla/components/feature/addons/ui/AddonsManagerAdapterDelegate.kt
+@@ -55,4 +55,7 @@ interface AddonsManagerAdapterDelegate {
+      * @param addon The [Addon] whose update is waiting for the user.
+      */
+     fun onCancelExtensionUpdateClicked(addon: Addon) = Unit
++
++    /** Handler for when the user flips the on/off switch of an installed [addon]. */
++    fun onAddonEnabledChanged(addon: Addon, enabled: Boolean) = Unit
+ }
+diff --git a/mobile/android/android-components/components/feature/addons/src/main/res/drawable/mozac_feature_addons_switch_thumb.xml b/mobile/android/android-components/components/feature/addons/src/main/res/drawable/mozac_feature_addons_switch_thumb.xml
+new file mode 100644
+index 00000000..e892b9dc
+--- /dev/null
++++ b/mobile/android/android-components/components/feature/addons/src/main/res/drawable/mozac_feature_addons_switch_thumb.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:top="2dp" android:bottom="2dp" android:left="2dp" android:right="2dp">
++        <shape android:shape="oval">
++            <size android:width="27dp" android:height="27dp" />
++            <solid android:color="#FFFFFF" />
++        </shape>
++    </item>
++</layer-list>
+diff --git a/mobile/android/android-components/components/feature/addons/src/main/res/drawable/mozac_feature_addons_switch_track.xml b/mobile/android/android-components/components/feature/addons/src/main/res/drawable/mozac_feature_addons_switch_track.xml
+new file mode 100644
+index 00000000..57e2a4c6
+--- /dev/null
++++ b/mobile/android/android-components/components/feature/addons/src/main/res/drawable/mozac_feature_addons_switch_track.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_checked="true"><shape android:shape="rectangle"><size android:width="51dp" android:height="31dp" /><corners android:radius="16dp" /><solid android:color="#34C759" /></shape></item>
++    <item><shape android:shape="rectangle"><size android:width="51dp" android:height="31dp" /><corners android:radius="16dp" /><solid android:color="#636366" /></shape></item>
++</selector>
+diff --git a/mobile/android/android-components/components/feature/addons/src/main/res/layout/mozac_feature_addons_item.xml b/mobile/android/android-components/components/feature/addons/src/main/res/layout/mozac_feature_addons_item.xml
+index eb61357b..1c05b168 100644
+--- a/mobile/android/android-components/components/feature/addons/src/main/res/layout/mozac_feature_addons_item.xml
++++ b/mobile/android/android-components/components/feature/addons/src/main/res/layout/mozac_feature_addons_item.xml
+@@ -24,7 +24,7 @@
+             android:id="@+id/add_on_content_wrapper"
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+-            android:layout_toStartOf="@+id/add_button"
++            android:layout_toStartOf="@+id/add_on_controls"
+             android:orientation="horizontal">
+ 
+             <androidx.appcompat.widget.AppCompatImageView
+@@ -118,18 +118,36 @@
+             </LinearLayout>
+         </LinearLayout>
+ 
++        <FrameLayout
++            android:id="@+id/add_on_controls"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginEnd="10dp"
++            android:layout_alignParentEnd="true"
++            android:layout_centerVertical="true"
++            android:minWidth="51dp">
++
+         <androidx.appcompat.widget.AppCompatImageView
+             android:id="@+id/add_button"
+             android:layout_width="48dp"
+             android:layout_height="48dp"
+             android:scaleType="center"
+-            android:layout_marginStart="0dp"
+-            android:layout_marginEnd="6dp"
+-            android:layout_alignParentEnd="true"
+-            android:layout_centerVertical="true"
++            android:layout_gravity="center"
+             android:background="?attr/selectableItemBackgroundBorderless"
+             app:srcCompat="@drawable/mozac_ic_plus_24"
+             app:tint="?android:attr/textColorPrimary" />
++
++            <androidx.appcompat.widget.SwitchCompat
++                android:id="@+id/add_on_switch"
++                android:layout_width="wrap_content"
++                android:layout_height="48dp"
++                android:layout_gravity="center"
++                android:thumb="@drawable/mozac_feature_addons_switch_thumb"
++                android:visibility="gone"
++                app:showText="false"
++                app:switchMinWidth="51dp"
++                app:track="@drawable/mozac_feature_addons_switch_track" />
++        </FrameLayout>
+     </RelativeLayout>
+ 
+     <include
 diff --git a/mobile/android/android-components/components/lib/crash/src/main/res/drawable/mozac_lib_crash_notification.xml b/mobile/android/android-components/components/lib/crash/src/main/res/drawable/mozac_lib_crash_notification.xml
 index 3eeed541..4417cbd8 100644
 --- a/mobile/android/android-components/components/lib/crash/src/main/res/drawable/mozac_lib_crash_notification.xml
@@ -1446,6 +1631,85 @@ index a4c73ae7..9eee64e2 100644
          if (components.settings.showContileFeature) {
              components.core.macTopSitesUpdater.startPeriodicWork()
          }
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementFragment.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementFragment.kt
+index 424333fa..f640ff9a 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementFragment.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementFragment.kt
+@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
+ import mozilla.components.browser.state.selector.pendingExtensionUpdatesNeedingAttention
+ import mozilla.components.concept.engine.webextension.InstallationMethod
+ import mozilla.components.feature.addons.Addon
++import mozilla.components.feature.addons.ui.displayName
+ import mozilla.components.feature.addons.AddonManager
+ import mozilla.components.feature.addons.AddonManagerException
+ import mozilla.components.feature.addons.R as addonsR
+@@ -94,6 +95,7 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
+                 },
+                 onReviewUpdateClicked = { showPendingExtensionUpdate(requireComponents.core.store, it.id) },
+                 onCancelUpdateClicked = { cancelPendingExtensionUpdate(requireComponents.core.store, it.id) },
++                onEnabledChanged = ::setAddonEnabled,
+             )
+ 
+         val recyclerView = binding?.addOnsList
+@@ -169,6 +171,40 @@ class AddonsManagementFragment : Fragment(R.layout.fragment_add_ons_management),
+         }
+     }
+ 
++    private fun setAddonEnabled(
++        addon: Addon,
++        enabled: Boolean,
++    ) {
++        val addonManager = requireComponents.addonManager
++        val onSuccess: (Addon) -> Unit = { updated ->
++            runIfFragmentIsAttached {
++                addons = addons.map { if (it.id == updated.id) updated else it }
++                adapter?.updateAddons(addons)
++            }
++        }
++        val onError: (Throwable) -> Unit = {
++            runIfFragmentIsAttached {
++                // Put the switch back to the real state.
++                adapter?.run { notifyItemRangeChanged(0, itemCount) }
++                binding?.let {
++                    val message =
++                        if (enabled) {
++                            addonsR.string.mozac_feature_addons_failed_to_enable
++                        } else {
++                            addonsR.string.mozac_feature_addons_failed_to_disable
++                        }
++                    showSnackBar(it.root, getString(message, addon.displayName(requireContext())))
++                }
++            }
++        }
++
++        if (!enabled) {
++            addonManager.disableAddon(addon, onSuccess = onSuccess, onError = onError)
++        } else {
++            addonManager.enableAddon(addon, onSuccess = onSuccess, onError = onError)
++        }
++    }
++
+     private fun createAddonStyle(context: Context): AddonsManagerAdapter.Style {
+         val sectionsTypeFace =
+             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementView.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementView.kt
+index 6b5ea715..d4172c8c 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementView.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/addons/AddonsManagementView.kt
+@@ -18,8 +18,13 @@ class AddonsManagementView(
+     private val onLearnMoreClicked: (link: AddonsManagerAdapterDelegate.LearnMoreLinks, addon: Addon) -> Unit,
+     private val onReviewUpdateClicked: (Addon) -> Unit,
+     private val onCancelUpdateClicked: (Addon) -> Unit,
++    private val onEnabledChanged: (Addon, Boolean) -> Unit = { _, _ -> },
+ ) : AddonsManagerAdapterDelegate {
+ 
++    override fun onAddonEnabledChanged(addon: Addon, enabled: Boolean) {
++        onEnabledChanged(addon, enabled)
++    }
++
+     override fun onAddonItemClicked(addon: Addon) {
+         if (addon.isInstalled()) {
+             showInstalledAddonDetailsFragment(addon)
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarkFragment.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarkFragment.kt
 index c0f253cb..51244493 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarkFragment.kt
@@ -1493,7 +1757,7 @@ index c0f253cb..51244493 100644
          fragmentStore(BrowserToolbarState(mode = Mode.EDIT)) {
                  val lifecycleScope = viewLifecycleOwner.lifecycle.coroutineScope
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
-index f31ade95..4eef9d91 100644
+index f31ade95..aa4db5bc 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/BookmarksScreen.kt
 @@ -6,6 +6,15 @@
@@ -1737,7 +2001,70 @@ index f31ade95..4eef9d91 100644
          }
      }
  }
-@@ -1249,6 +1281,13 @@ private fun FolderListOverflowMenu(
+@@ -1082,56 +1114,23 @@ private fun RootEmptyContent(
+     dispatcher: (BookmarksAction) -> Unit,
+     showSignIn: Boolean,
+ ) {
+-    Image(
+-        painter = painterResource(R.drawable.ic_kit_bookmarks_empty_state),
+-        modifier = Modifier.width(204.dp).height(182.dp),
+-        contentDescription = null,
+-    )
+-
+-    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
+-
+-    Text(
+-        text = stringResource(R.string.bookmark_empty_list_root_title),
+-        color = MaterialTheme.colorScheme.onSurface,
+-        style = FirefoxTheme.typography.headline6,
+-        textAlign = TextAlign.Center,
+-    )
+-
+-    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static300))
++    FolderEmptyContent()
+ 
+     if (showSignIn) {
+         Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
+ 
+-        OutlinedButton(
+-            text = stringResource(R.string.bookmark_empty_list_guest_cta),
+-            onClick = { dispatcher(SignIntoSyncClicked) },
+-            modifier = Modifier.heightIn(40.dp).fillMaxWidth(),
+-        )
++        androidx.compose.material3.TextButton(onClick = { dispatcher(SignIntoSyncClicked) }) {
++            Text(text = stringResource(R.string.bookmark_empty_list_guest_cta))
++        }
+     }
+ }
+ 
+ @Composable
+ private fun FolderEmptyContent() {
+-    Image(
+-        painter = painterResource(R.drawable.bookmarks_folder_illustration),
+-        contentDescription = null,
+-    )
+-
+-    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static200))
+-
+     Text(
+-        text = stringResource(R.string.bookmark_empty_list_title),
+-        color = MaterialTheme.colorScheme.onSurface,
+-        style = FirefoxTheme.typography.headline6,
+-        textAlign = TextAlign.Center,
+-    )
+-
+-    Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100))
+-
+-    Text(
+-        text = stringResource(R.string.bookmark_empty_list_folder_description),
++        text = stringResource(R.string.safenix_no_bookmarks),
+         color = MaterialTheme.colorScheme.onSurfaceVariant,
+-        style = FirefoxTheme.typography.body2,
++        style = FirefoxTheme.typography.headline6,
+         textAlign = TextAlign.Center,
+     )
+ }
+@@ -1249,6 +1248,13 @@ private fun FolderListOverflowMenu(
      )
  }
  
@@ -1751,6 +2078,107 @@ index f31ade95..4eef9d91 100644
  @Composable
  private fun BookmarkListItemMenu(
      showMenu: Boolean,
+@@ -1485,11 +1491,11 @@ private fun EditBookmarkTopBar(
+     onBackClick: () -> Unit,
+     onDeleteClicked: () -> Unit,
+ ) {
+-    TopAppBar(
++    CenterAlignedTopAppBar(
+         title = {
+             Text(
+                 text = stringResource(R.string.edit_bookmark_fragment_title),
+-                style = FirefoxTheme.typography.headline5,
++                style = MaterialTheme.typography.titleMedium,
+             )
+         },
+         navigationIcon = {
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/AddFolderScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/AddFolderScreen.kt
+index f0ee0f07..dcba58d9 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/AddFolderScreen.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/AddFolderScreen.kt
+@@ -4,6 +4,7 @@
+ 
+ package org.mozilla.fenix.bookmarks.ui
+ 
++import androidx.compose.material3.CenterAlignedTopAppBar
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Spacer
+@@ -109,11 +110,11 @@ internal fun AddFolderScreen(
+ 
+ @Composable
+ private fun AddFolderTopBar(onBackClick: () -> Unit) {
+-    TopAppBar(
++    CenterAlignedTopAppBar(
+         title = {
+             Text(
+                 text = stringResource(R.string.bookmark_add_folder),
+-                style = FirefoxTheme.typography.headline5,
++                style = MaterialTheme.typography.titleMedium,
+             )
+         },
+         navigationIcon = {
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/EditFolderScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/EditFolderScreen.kt
+index b4deb868..3241589c 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/EditFolderScreen.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/EditFolderScreen.kt
+@@ -4,6 +4,7 @@
+ 
+ package org.mozilla.fenix.bookmarks.ui
+ 
++import androidx.compose.material3.CenterAlignedTopAppBar
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Spacer
+@@ -126,11 +127,11 @@ private fun EditFolderTopBar(
+     onBackClick: () -> Unit,
+     onDeleteClick: () -> Unit,
+ ) {
+-    TopAppBar(
++    CenterAlignedTopAppBar(
+         title = {
+             Text(
+                 text = stringResource(R.string.edit_bookmark_folder_fragment_title),
+-                style = FirefoxTheme.typography.headline5,
++                style = MaterialTheme.typography.titleMedium,
+             )
+         },
+         navigationIcon = {
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/SelectFolderScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/SelectFolderScreen.kt
+index 4e15caea..9dfb6011 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/SelectFolderScreen.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/bookmarks/ui/SelectFolderScreen.kt
+@@ -4,6 +4,7 @@
+ 
+ package org.mozilla.fenix.bookmarks.ui
+ 
++import androidx.compose.material3.CenterAlignedTopAppBar
+ import androidx.compose.foundation.gestures.detectTapGestures
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Row
+@@ -172,7 +173,7 @@ private fun SelectFolderSearchTopBar(store: BookmarksStore) {
+         text = text.copy(selection = TextRange(value.length))
+     }
+ 
+-    TopAppBar(
++    CenterAlignedTopAppBar(
+         title = {
+             OutlinedTextField(
+                 value = text,
+@@ -300,11 +301,11 @@ private fun SelectFolderTopBar(store: BookmarksStore) {
+             ?.let {
+                 { store.dispatch(AddFolderClicked) }
+             }
+-    TopAppBar(
++    CenterAlignedTopAppBar(
+         title = {
+             Text(
+                 text = stringResource(R.string.bookmark_select_folder_fragment_label),
+-                style = FirefoxTheme.typography.headline5,
++                style = MaterialTheme.typography.titleMedium,
+             )
+         },
+         navigationIcon = {
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/Analytics.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/Analytics.kt
 index 24a62aa6..23d9612b 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/Analytics.kt
@@ -1764,6 +2192,38 @@ index 24a62aa6..23d9612b 100644
                  ),
              enabled = true,
              nonFatalCrashIntent = pendingIntent,
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/HomepageThumbnailIntegration.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/HomepageThumbnailIntegration.kt
+index 46653a4a..1ea056a2 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/HomepageThumbnailIntegration.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/HomepageThumbnailIntegration.kt
+@@ -4,6 +4,7 @@
+ 
+ package org.mozilla.fenix.components
+ 
++import androidx.core.view.postDelayed
+ import android.content.Context
+ import android.graphics.Bitmap
+ import android.graphics.Canvas
+@@ -27,6 +28,8 @@ import org.mozilla.fenix.ext.components
+ import org.mozilla.fenix.ext.isSystemInDarkTheme
+ import org.mozilla.fenix.theme.getTheme
+ 
++private const val HOMEPAGE_DRAW_DELAY_MS = 600L
++
+ /**
+  * Homepage delegate to take screenshot of homepage when view loads and display as a thumbnail in tabs tray.
+  *
+@@ -65,7 +68,9 @@ class HomepageThumbnailIntegration(
+     }
+ 
+     private fun homepageRequest(requestHomepageScreenshot: RequestHomepageScreenshot) {
+-        view.post {
++        // Give the start page time to draw, otherwise the tab card stays blank.
++        view.postDelayed(HOMEPAGE_DRAW_DELAY_MS) {
++            if (!view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return@postDelayed
+             val bitmap = createBitmap(view.width, view.height)
+             val canvas = Canvas(bitmap)
+             canvas.drawColor(backgroundColor)
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/accounts/MozillaAccountMenuItemProvider.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/accounts/MozillaAccountMenuItemProvider.kt
 index 64c7475c..21bb5593 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/accounts/MozillaAccountMenuItemProvider.kt
@@ -1991,7 +2451,7 @@ index c9b25ec0..c1bd8377 100644
                  id = QUIT_GROUP_ID,
                  presentationMode = Row,
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt
-index c4dbfe2e..dab9a59c 100644
+index c4dbfe2e..a2527b79 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt
 @@ -4,6 +4,7 @@
@@ -2117,16 +2577,28 @@ index c4dbfe2e..dab9a59c 100644
      }
  
      private data class ToolbarActionConfig(
-@@ -1382,7 +1397,7 @@ class BrowserToolbarMiddleware(
+@@ -1382,19 +1397,8 @@ class BrowserToolbarMiddleware(
  
              ToolbarAction.Menu ->
                  ActionButtonRes(
 -                    drawableResId = iconsR.drawable.mozac_ic_more_vertical_round_24,
 +                    drawableResId = R.drawable.safenix_ic_page_menu_24,
                      contentDescription = R.string.content_description_menu,
-                     highlighted =
-                         menuCustomizationRepository.isMenuHighlightCustomizationRead(
-@@ -1548,6 +1563,13 @@ class BrowserToolbarMiddleware(
+-                    highlighted =
+-                        menuCustomizationRepository.isMenuHighlightCustomizationRead(
+-                            settings.isMenuCustomizationScreenEnabled
+-                        ) &&
+-                            BrowserMenuConfiguration.hasNotificationToShow(
+-                                appStore.state.supportedMenuNotifications,
+-                                menuCustomizationRepository?.customizedMenuInfo?.value,
+-                                menuCustomizationRepository.customizedSectionsInfoIfEnabled(
+-                                    settings.isMenuCustomizationScreenEnabled
+-                                ),
+-                            ),
+                     onClick = MenuClicked(source),
+                 )
+ 
+@@ -1548,6 +1552,13 @@ class BrowserToolbarMiddleware(
                  }
              }
  
@@ -2157,13 +2629,14 @@ index 00000000..80dfdd49
 +/** The bookmarks button of the bottom bar was tapped. */
 +internal data object SafenixOpenBookmarks : BrowserToolbarEvent
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt
-index b4d54bc9..05a66719 100644
+index b4d54bc9..aa712d49 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/downloads/listscreen/DownloadsScreen.kt
-@@ -4,6 +4,10 @@
+@@ -4,6 +4,11 @@
  
  package org.mozilla.fenix.downloads.listscreen
  
++import org.mozilla.fenix.library.SafenixLibraryBottomBar
 +import androidx.compose.ui.unit.dp
 +import androidx.compose.ui.draw.clip
 +import androidx.compose.foundation.shape.RoundedCornerShape
@@ -2171,7 +2644,7 @@ index b4d54bc9..05a66719 100644
  import android.content.Context
  import androidx.activity.compose.BackHandler
  import androidx.compose.foundation.Image
-@@ -177,7 +181,13 @@ fun DownloadsScreen(
+@@ -177,7 +182,13 @@ fun DownloadsScreen(
                      }
                  },
                  navigationIcon = {
@@ -2186,7 +2659,31 @@ index b4d54bc9..05a66719 100644
                          IconButton(
                              onClick = {
                                  downloadsStore.dispatch(DownloadUIAction.NavigationIconClicked)
-@@ -502,6 +512,14 @@ private fun DownloadsContent(
+@@ -221,6 +232,23 @@ fun DownloadsScreen(
+                 },
+             )
+         },
++        bottomBar = {
++            if (uiState.mode !is Mode.Editing && !uiState.isSearchFieldVisible) {
++                val completed = uiState.itemsMatchingFilters.filter { it.status == FileItem.Status.Completed }
++                if (completed.isNotEmpty()) {
++                    SafenixLibraryBottomBar {
++                        Box {}
++                        androidx.compose.material3.TextButton(
++                            onClick = {
++                                downloadsStore.dispatch(DownloadUIAction.ShowDeleteDialog(completed.toSet()))
++                            },
++                        ) {
++                            Text(stringResource(R.string.safenix_clear))
++                        }
++                    }
++                }
++            }
++        },
+         floatingActionButton = {
+             if (uiState.isSearchIconVisible) {
+                 FloatingActionButton(
+@@ -502,6 +530,14 @@ private fun DownloadsContent(
                          modifier =
                              Modifier.animateItem()
                                  .width(FirefoxTheme.layout.size.containerMaxWidth)
@@ -2201,7 +2698,7 @@ index b4d54bc9..05a66719 100644
                                  .testTag("${DownloadsListTestTag.DOWNLOADS_LIST_ITEM}.${listItem.fileName}"),
                      )
  
-@@ -514,6 +532,14 @@ private fun DownloadsContent(
+@@ -514,6 +550,14 @@ private fun DownloadsContent(
      }
  }
  
@@ -2582,7 +3079,7 @@ index 00000000..7b09ed37
 +    )
 +}
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
-index 512f226f..6c7731a3 100644
+index 512f226f..17734e99 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
 @@ -4,6 +4,8 @@
@@ -2724,16 +3221,24 @@ index 512f226f..6c7731a3 100644
      }
  
      private data class HomeToolbarActionConfig(
-@@ -751,7 +746,7 @@ class BrowserToolbarMiddleware(
+@@ -751,22 +746,18 @@ class BrowserToolbarMiddleware(
  
              HomeToolbarAction.Menu ->
                  ActionButtonRes(
 -                    drawableResId = iconsR.drawable.mozac_ic_more_vertical_round_24,
 +                    drawableResId = R.drawable.safenix_ic_page_menu_24,
                      contentDescription = R.string.content_description_menu,
-                     highlighted =
-                         menuCustomizationRepository.isMenuHighlightCustomizationRead(
-@@ -767,6 +762,13 @@ class BrowserToolbarMiddleware(
+-                    highlighted =
+-                        menuCustomizationRepository.isMenuHighlightCustomizationRead(
+-                            settings.isMenuCustomizationScreenEnabled
+-                        ) &&
+-                            HomeMenuConfiguration.hasNotificationToShow(
+-                                appStore.state.supportedMenuNotifications,
+-                                menuCustomizationRepository?.customizedMenuInfo?.value,
+-                                menuCustomizationRepository.customizedSectionsInfoIfEnabled(
+-                                    settings.isMenuCustomizationScreenEnabled
+-                                ),
+-                            ),
                      onClick = MenuClicked(source),
                  )
  
@@ -3076,8 +3581,25 @@ index 00000000..57005764
 +        content()
 +    }
 +}
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryAdapter.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryAdapter.kt
+index 4b97f340..4d98442d 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryAdapter.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryAdapter.kt
+@@ -128,6 +128,12 @@ class HistoryAdapter(
+             }
+         }
+ 
++        val nextTimeGroup = if (position + 1 < itemCount) peek(position + 1)?.historyTimeGroup else null
++        holder.setGroupPosition(
++            isFirst = timeGroup != null,
++            isLast = nextTimeGroup != current.historyTimeGroup,
++        )
++
+         holder.bind(
+             current,
+             timeGroup,
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt
-index 74e5ad62..b7fa2e32 100644
+index 74e5ad62..ed97f1ff 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragment.kt
 @@ -4,6 +4,15 @@
@@ -3109,7 +3631,7 @@ index 74e5ad62..b7fa2e32 100644
              historyView?.update(it)
              updateDeleteMenuItemView(!it.isEmpty)
          }
-@@ -288,6 +302,74 @@ class HistoryFragment :
+@@ -288,6 +302,79 @@ class HistoryFragment :
          startStateBindings()
      }
  
@@ -3157,7 +3679,12 @@ index 74e5ad62..b7fa2e32 100644
 +                    requireComponents.appStore.observeAsComposableState { it.searchState.isSearchActive }.value
 +                if (state.mode !is HistoryFragmentState.Mode.Editing && !searching) {
 +                    SafenixLibraryBottomBar {
-+                        Box {}
++                        TextButton(
++                            onClick = { historyStore.dispatch(HistoryFragmentAction.EnterEditMode) },
++                            enabled = !state.isEmpty,
++                        ) {
++                            Text(stringResource(R.string.safenix_edit))
++                        }
 +                        TextButton(
 +                            onClick = {
 +                                DeleteConfirmationDialogFragment(onDeleteTimeRange = ::onDeleteTimeRange)
@@ -3184,7 +3711,7 @@ index 74e5ad62..b7fa2e32 100644
      private fun startStateBindings() {
          menuBinding.start()
      }
-@@ -312,7 +394,7 @@ class HistoryFragment :
+@@ -312,7 +399,7 @@ class HistoryFragment :
          if (isSearchActive) {
              handleShowingSearchUX()
          } else {
@@ -3193,7 +3720,16 @@ index 74e5ad62..b7fa2e32 100644
          }
      }
  
-@@ -526,7 +608,7 @@ class HistoryFragment :
+@@ -365,7 +452,7 @@ class HistoryFragment :
+                     }
+                 }
+ 
+-                share(shareTabs)
++                if (shareTabs.isNotEmpty()) share(shareTabs)
+                 historyStore.dispatch(HistoryFragmentAction.ExitEditMode)
+                 true
+             }
+@@ -526,7 +613,7 @@ class HistoryFragment :
          focusManager.clearFocus()
          keyboardController?.hide()
  
@@ -3202,6 +3738,103 @@ index 74e5ad62..b7fa2e32 100644
          binding.historyLayout.updateLayoutParams {
              (this as? ViewGroup.MarginLayoutParams)?.topMargin = 0
          }
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragmentStore.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragmentStore.kt
+index a1469fe0..5488f353 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragmentStore.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/HistoryFragmentStore.kt
+@@ -136,6 +136,9 @@ sealed class HistoryFragmentAction : Action {
+     /** The user has indicated that a number of history items should be deleted. */
+     data class DeleteItems(val items: Set<History>) : HistoryFragmentAction()
+ 
++    /** The user tapped "Edit" to start selecting entries. */
++    data object EnterEditMode : HistoryFragmentAction()
++
+     /** A back press event has been dispatched. */
+     object BackPressed : HistoryFragmentAction()
+ 
+@@ -224,6 +227,7 @@ private fun historyStateReducer(
+             )
+         }
+         is HistoryFragmentAction.ExitEditMode -> state.copy(mode = HistoryFragmentState.Mode.Normal)
++        is HistoryFragmentAction.EnterEditMode -> state.copy(mode = HistoryFragmentState.Mode.Editing(emptySet()))
+         is HistoryFragmentAction.EnterDeletionMode -> state.copy(isDeletingItems = true)
+         is HistoryFragmentAction.ExitDeletionMode -> state.copy(isDeletingItems = false)
+         is HistoryFragmentAction.StartSync -> state.copy(mode = HistoryFragmentState.Mode.Syncing)
+@@ -232,7 +236,7 @@ private fun historyStateReducer(
+         is HistoryFragmentAction.UpdatePendingDeletionItems ->
+             state.copy(pendingDeletionItems = action.pendingDeletionItems)
+         is HistoryFragmentAction.HistoryItemClicked -> {
+-            if (state.mode.selectedItems.isEmpty() || state.mode is HistoryFragmentState.Mode.Syncing) {
++            if (state.mode !is HistoryFragmentState.Mode.Editing) {
+                 state
+             } else {
+                 if (state.mode.selectedItems.contains(action.item)) {
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/viewholders/HistoryListItemViewHolder.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/viewholders/HistoryListItemViewHolder.kt
+index ca45ddc7..0c5f9482 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/viewholders/HistoryListItemViewHolder.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/library/history/viewholders/HistoryListItemViewHolder.kt
+@@ -78,8 +78,8 @@ class HistoryListItemViewHolder(
+ 
+         binding.historyLayout.urlView.text =
+             when (item) {
+-                is History.Regular -> UrlStringUtils.toLosslessDisplayUrl(item.url)
+-                is History.Metadata -> UrlStringUtils.toLosslessDisplayUrl(item.url)
++                is History.Regular -> UrlStringUtils.toDisplayUrl(item.url)
++                is History.Metadata -> UrlStringUtils.toDisplayUrl(item.url)
+                 is History.Group -> {
+                     val numChildren = item.items.size - groupPendingDeletionCount
+                     val stringId =
+@@ -99,7 +99,7 @@ class HistoryListItemViewHolder(
+ 
+         binding.historyLayout.setOnClickListener {
+             store.dispatch(HistoryFragmentAction.HistoryItemClicked(item))
+-            if (mode.selectedItems.isEmpty()) {
++            if (mode !is HistoryFragmentState.Mode.Editing) {
+                 onHistoryItemClicked(item)
+             }
+         }
+@@ -110,6 +110,11 @@ class HistoryListItemViewHolder(
+ 
+         binding.historyLayout.changeSelected(item in selectionHolder.selectedItems)
+ 
++        // Dark favicons stay readable on a light tile.
++        binding.historyLayout.iconView.setBackgroundResource(
++            if (item is History.Regular) R.drawable.safenix_favicon_tile else 0
++        )
++
+         if (item is History.Regular && (this.item as? History.Regular)?.url != item.url) {
+             binding.historyLayout.iconView.imageTintList = null
+             binding.historyLayout.loadFavicon(item.url)
+@@ -120,15 +125,24 @@ class HistoryListItemViewHolder(
+             }
+         }
+ 
+-        if (mode is HistoryFragmentState.Mode.Editing) {
+-            binding.historyLayout.overflowView.hideAndDisable()
+-        } else {
+-            binding.historyLayout.overflowView.showAndEnable()
+-        }
++        // Safari has no per-row buttons: entries are removed through "Edit" or a long press.
++        binding.historyLayout.overflowView.isVisible = false
+ 
+         this.item = item
+     }
+ 
++    /** Draws neighbouring rows of one day as a single grouped card. */
++    fun setGroupPosition(isFirst: Boolean, isLast: Boolean) {
++        binding.historyLayout.setBackgroundResource(
++            when {
++                isFirst && isLast -> R.drawable.safenix_row_card
++                isFirst -> R.drawable.safenix_row_top
++                isLast -> R.drawable.safenix_row_bottom
++                else -> R.drawable.safenix_row_middle
++            }
++        )
++    }
++
+     private fun toggleHeader(headerText: String?) {
+         if (headerText != null) {
+             binding.headerTitle.visibility = View.VISIBLE
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt
 index 2a3755f5..bc034511 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt
@@ -3581,7 +4214,7 @@ index ca5bb4c7..2eb4012c 100644
              BackHandler {
                  when {
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/banner/TabsTrayBanner.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/banner/TabsTrayBanner.kt
-index 4be191fe..c1e018ce 100644
+index 4be191fe..5cb55644 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/banner/TabsTrayBanner.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/banner/TabsTrayBanner.kt
 @@ -4,6 +4,9 @@
@@ -3612,17 +4245,18 @@ index 4be191fe..c1e018ce 100644
              TabPageBanner(
                  selectedPage = state.selectedPage,
                  normalTabCount = state.normalTabsState.tabCount,
-@@ -158,6 +163,9 @@ fun TabsTrayBanner(
+@@ -158,6 +163,10 @@ fun TabsTrayBanner(
                  onTabPageIndicatorClicked = onTabPageIndicatorClicked,
                  hasTabDataLoaded = state.hasTabDataLoaded,
              )
-+        } else {
++        } else if (!state.searchIconVisible) {
 +            // Safari has no header: the page is switched from the bottom bar.
++            // The search field already keeps clear of the status bar when it is shown.
 +            Box(modifier = Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets))
          }
  
          when {
-@@ -236,26 +244,25 @@ private fun TabPageBanner(
+@@ -236,26 +245,25 @@ private fun TabPageBanner(
              shouldShowTabGroupsPage = shouldShowTabGroupsPage,
          )
  
@@ -11985,6 +12619,19 @@ index 00000000..4116c5cd
 +    <path android:fillColor="#00000000" android:strokeColor="@color/mozac_ui_icons_fill" android:strokeWidth="1.7"
 +        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.5,10.5h9a2,2 0 0,1 2,2v5.5a2,2 0 0,1 -2,2h-9a2,2 0 0,1 -2,-2v-5.5a2,2 0 0,1 2,-2zM8.5,10.5V7a3.5,3.5 0 0,1 6.8,-1.2" />
 +</vector>
+diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_favicon_tile.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_favicon_tile.xml
+new file mode 100644
+index 00000000..b167d08d
+--- /dev/null
++++ b/mobile/android/fenix/app/src/main/res/drawable/safenix_favicon_tile.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="5dp">
++    <shape android:shape="rectangle">
++        <solid android:color="#E5E5EA" />
++        <corners android:radius="7dp" />
++    </shape>
++</inset>
 diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_book_24.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_book_24.xml
 new file mode 100644
 index 00000000..f476bbdf
@@ -12049,6 +12696,21 @@ index 00000000..864cc9b0
 +    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:pathData="M54,30a24,24 0 1,0 0,48a24,24 0 1,0 0,-48z" />
 +    <path android:fillColor="#FFFFFFFF" android:pathData="M66,42L58,58L42,66L50,50z" />
 +</vector>
+diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_row_bottom.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_row_bottom.xml
+new file mode 100644
+index 00000000..7879e3f0
+--- /dev/null
++++ b/mobile/android/fenix/app/src/main/res/drawable/safenix_row_bottom.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/fx_mobile_surface_bright" />
++            <corners android:topLeftRadius="0dp" android:topRightRadius="0dp" android:bottomLeftRadius="12dp" android:bottomRightRadius="12dp" />
++        </shape>
++    </item>
++</layer-list>
 diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_row_card.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_row_card.xml
 new file mode 100644
 index 00000000..24180cc6
@@ -12060,6 +12722,46 @@ index 00000000..24180cc6
 +    <solid android:color="@color/fx_mobile_surface_bright" />
 +    <corners android:radius="12dp" />
 +</shape>
+diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_row_middle.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_row_middle.xml
+new file mode 100644
+index 00000000..5c16bb43
+--- /dev/null
++++ b/mobile/android/fenix/app/src/main/res/drawable/safenix_row_middle.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/fx_mobile_surface_bright" />
++            <corners android:topLeftRadius="0dp" android:topRightRadius="0dp" android:bottomLeftRadius="0dp" android:bottomRightRadius="0dp" />
++        </shape>
++    </item>
++    <item android:gravity="bottom" android:height="0.5dp" android:left="72dp">
++        <shape android:shape="rectangle">
++            <solid android:color="@color/fx_mobile_outline" />
++        </shape>
++    </item>
++</layer-list>
+diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_row_top.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_row_top.xml
+new file mode 100644
+index 00000000..ac11e2c2
+--- /dev/null
++++ b/mobile/android/fenix/app/src/main/res/drawable/safenix_row_top.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/fx_mobile_surface_bright" />
++            <corners android:topLeftRadius="12dp" android:topRightRadius="12dp" android:bottomLeftRadius="0dp" android:bottomRightRadius="0dp" />
++        </shape>
++    </item>
++    <item android:gravity="bottom" android:height="0.5dp" android:left="72dp">
++        <shape android:shape="rectangle">
++            <solid android:color="@color/fx_mobile_outline" />
++        </shape>
++    </item>
++</layer-list>
 diff --git a/mobile/android/fenix/app/src/main/res/layout/fragment_history.xml b/mobile/android/fenix/app/src/main/res/layout/fragment_history.xml
 index c9bea080..ddb24683 100644
 --- a/mobile/android/fenix/app/src/main/res/layout/fragment_history.xml
@@ -12096,9 +12798,18 @@ index c9bea080..ddb24683 100644
      <ViewStub
          android:id="@+id/compose_view_stub"
 diff --git a/mobile/android/fenix/app/src/main/res/layout/history_list_item.xml b/mobile/android/fenix/app/src/main/res/layout/history_list_item.xml
-index d91b8ddc..786f1f69 100644
+index d91b8ddc..8989f55b 100644
 --- a/mobile/android/fenix/app/src/main/res/layout/history_list_item.xml
 +++ b/mobile/android/fenix/app/src/main/res/layout/history_list_item.xml
+@@ -22,7 +22,7 @@
+     <View
+         android:id="@+id/bottom_spacer"
+         android:layout_width="match_parent"
+-        android:layout_height="32dp"
++        android:layout_height="20dp"
+         android:visibility="gone"/>
+ 
+     <TextView
 @@ -31,7 +31,7 @@
          android:layout_width="wrap_content"
          android:layout_height="wrap_content"
@@ -12108,7 +12819,7 @@ index d91b8ddc..786f1f69 100644
          android:layout_marginEnd="0dp"
          android:textColor="?attr/colorOnSurface"
          android:visibility="gone"
-@@ -40,5 +40,10 @@
+@@ -40,5 +40,9 @@
      <org.mozilla.fenix.library.LibrarySiteItemView
          android:id="@+id/history_layout"
          android:layout_width="match_parent"
@@ -12116,7 +12827,6 @@ index d91b8ddc..786f1f69 100644
 +        android:layout_height="wrap_content"
 +        android:layout_marginStart="16dp"
 +        android:layout_marginEnd="16dp"
-+        android:layout_marginBottom="6dp"
 +        android:background="@drawable/safenix_row_card"
 +        android:clipToOutline="true" />
  </LinearLayout>
@@ -12149,6 +12859,48 @@ index 1d30420a..1b2c3959 100644
  
 -</androidx.appcompat.widget.Toolbar>
 +</com.google.android.material.appbar.MaterialToolbar>
+diff --git a/mobile/android/fenix/app/src/main/res/layout/recently_closed_nav_item.xml b/mobile/android/fenix/app/src/main/res/layout/recently_closed_nav_item.xml
+index 6d7bdfb9..57d5ba9d 100644
+--- a/mobile/android/fenix/app/src/main/res/layout/recently_closed_nav_item.xml
++++ b/mobile/android/fenix/app/src/main/res/layout/recently_closed_nav_item.xml
+@@ -8,7 +8,10 @@
+     android:id="@+id/recently_closed_nav"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:background="?android:attr/selectableItemBackground"
++    android:layout_marginStart="16dp"
++    android:layout_marginEnd="16dp"
++    android:background="@drawable/safenix_row_card"
++    android:foreground="?android:attr/selectableItemBackground"
+     android:clickable="true"
+     android:focusable="true"
+     android:minHeight="@dimen/library_item_height"
+@@ -39,7 +42,7 @@
+         android:textColor="?attr/colorOnSurface"
+         android:textSize="16sp"
+         app:layout_constraintBottom_toTopOf="@+id/recently_closed_tabs_description"
+-        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintEnd_toStartOf="@id/chevron"
+         app:layout_constraintStart_toEndOf="@id/icon"
+         app:layout_constraintTop_toTopOf="parent"
+         app:layout_constraintVertical_chainStyle="packed"
+@@ -61,4 +64,16 @@
+         app:layout_constraintTop_toBottomOf="@id/recently_closed_tabs_header"
+         app:layout_goneMarginEnd="@dimen/library_item_icon_margin_horizontal"
+         tools:text="2 tabs" />
++
++    <androidx.appcompat.widget.AppCompatImageView
++        android:id="@+id/chevron"
++        android:layout_width="20dp"
++        android:layout_height="20dp"
++        android:layout_marginEnd="12dp"
++        android:importantForAccessibility="no"
++        app:layout_constraintBottom_toBottomOf="parent"
++        app:layout_constraintEnd_toEndOf="parent"
++        app:layout_constraintTop_toTopOf="parent"
++        app:srcCompat="@drawable/mozac_ic_chevron_right_24"
++        app:tint="?attr/colorOnSurfaceVariant" />
+ </androidx.constraintlayout.widget.ConstraintLayout>
 diff --git a/mobile/android/fenix/app/src/main/res/mipmap-anydpi-v26/safenix_launcher.xml b/mobile/android/fenix/app/src/main/res/mipmap-anydpi-v26/safenix_launcher.xml
 new file mode 100644
 index 00000000..c775410f
@@ -12440,10 +13192,10 @@ index d6e8d126..b3277216 100644
  </resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml b/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml
 new file mode 100644
-index 00000000..56f0f091
+index 00000000..f207dcc2
 --- /dev/null
 +++ b/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="safenix_favorites">Избранное</string>
@@ -12467,6 +13219,7 @@ index 00000000..56f0f091
 +    <string name="safenix_new_folder">Новая папка</string>
 +    <string name="safenix_sort">Сортировка</string>
 +    <string name="safenix_clear">Очистить</string>
++    <string name="safenix_no_bookmarks">Нет закладок</string>
 +</resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values-ru/strings.xml b/mobile/android/fenix/app/src/main/res/values-ru/strings.xml
 index 03761aed..9b239c69 100644
@@ -12688,10 +13441,10 @@ index f080d0ff..41bcafeb 100644
      <string name="pref_key_current_wallpaper_card_color_dark" translatable="false">pref_key_current_wallpaper_card_color_dark</string>
 diff --git a/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml b/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml
 new file mode 100644
-index 00000000..a6b33a6c
+index 00000000..ed90607a
 --- /dev/null
 +++ b/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,25 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="safenix_favorites">Favorites</string>
@@ -12715,6 +13468,7 @@ index 00000000..a6b33a6c
 +    <string name="safenix_new_folder">New Folder</string>
 +    <string name="safenix_sort">Sort</string>
 +    <string name="safenix_clear">Clear</string>
++    <string name="safenix_no_bookmarks">No Bookmarks</string>
 +</resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values/strings.xml b/mobile/android/fenix/app/src/main/res/values/strings.xml
 index 428a97b2..74ce1a5d 100644
@@ -12751,6 +13505,182 @@ index b23e5262..82ca1c44 100644
              app:falseOptionTitle="@string/preference_simple_toolbar"
              app:trueOptionTitle="@string/preference_expanded_toolbar" />
      </androidx.preference.PreferenceCategory>
+diff --git a/mobile/android/fenix/app/src/main/res/xml/preferences.xml b/mobile/android/fenix/app/src/main/res/xml/preferences.xml
+index f0c23312..ec8094c8 100644
+--- a/mobile/android/fenix/app/src/main/res/xml/preferences.xml
++++ b/mobile/android/fenix/app/src/main/res/xml/preferences.xml
+@@ -40,28 +40,22 @@
+         app:isPreferenceVisible="false" />
+ 
+     <androidx.preference.PreferenceCategory
+-        android:title="@string/preferences_category_general"
++        android:title="@string/preferences_search"
+         android:layout="@layout/preference_category_no_icon_style">
+-        <androidx.preference.Preference
+-            app:iconSpaceReserved="false"
+-            android:key="@string/pref_key_search_settings"
+-            android:title="@string/preferences_search" />
+-
+-        <androidx.preference.Preference
+-            app:iconSpaceReserved="false"
+-            android:key="@string/pref_key_tabs"
+-            android:title="@string/preferences_tabs" />
+-
+-        <androidx.preference.Preference
++        <org.mozilla.fenix.settings.DefaultBrowserPreference
++            android:key="@string/pref_key_make_default_browser"
+             app:iconSpaceReserved="false"
+-            android:key="@string/pref_key_home"
+-            android:title="@string/preferences_home_2" />
++            android:title="@string/preferences_set_as_default_browser" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_customize"
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_customize" />
++            android:key="@string/pref_key_search_settings"
++            android:title="@string/preferences_search" />
++    </androidx.preference.PreferenceCategory>
+ 
++    <androidx.preference.PreferenceCategory
++        android:title="@string/preferences_category_general"
++        android:layout="@layout/preference_category_no_icon_style">
+         <androidx.preference.Preference
+             android:key="@string/pref_key_passwords"
+             app:iconSpaceReserved="false"
+@@ -79,42 +73,50 @@
+             android:title="@string/preferences_credit_cards_2" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_accessibility"
+-            app:iconSpaceReserved="false"
+-            android:title="@string/preferences_accessibility" />
+-
+-        <androidx.preference.Preference
+-            android:key="@string/pref_key_language"
++            android:key="@string/pref_key_addons"
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_language" />
++            android:title="@string/preferences_extensions" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_translation"
++            android:key="@string/pref_key_install_local_addon"
+             app:iconSpaceReserved="false"
+             app:isPreferenceVisible="false"
+-            android:title="@string/preferences_translations" />
++            android:title="@string/preferences_install_local_extension" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_page_summaries"
++            android:key="@string/pref_key_override_amo_collection"
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_page_summaries" />
++            android:title="@string/preferences_customize_extension_collection" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_ai_controls"
++            android:key="@string/pref_key_downloads"
+             app:iconSpaceReserved="false"
+-            app:isPreferenceVisible="false"
+-            android:title="@string/preferences_ai_controls" />
++            android:title="@string/preferences_downloads_2" />
+ 
+         <androidx.preference.Preference
+             android:key="@string/pref_key_import_bookmarks"
+             app:iconSpaceReserved="false"
+             app:isPreferenceVisible="false"
+             android:title="@string/preferences_import_bookmarks" />
++    </androidx.preference.PreferenceCategory>
+ 
+-        <org.mozilla.fenix.settings.DefaultBrowserPreference
+-            android:key="@string/pref_key_make_default_browser"
++    <androidx.preference.PreferenceCategory
++        android:title="@string/preferences_tabs"
++        android:layout="@layout/preference_category_no_icon_style">
++        <androidx.preference.Preference
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_set_as_default_browser" />
++            android:key="@string/pref_key_tabs"
++            android:title="@string/preferences_tabs" />
++
++        <androidx.preference.Preference
++            app:iconSpaceReserved="false"
++            android:key="@string/pref_key_home"
++            android:title="@string/preferences_home_2" />
++
++        <androidx.preference.Preference
++            android:key="@string/pref_key_customize"
++            app:iconSpaceReserved="false"
++            android:title="@string/preferences_customize" />
+     </androidx.preference.PreferenceCategory>
+ 
+     <androidx.preference.PreferenceCategory
+@@ -176,30 +178,35 @@
+ 
+     </androidx.preference.PreferenceCategory>
+ 
+-    <PreferenceCategory
+-        android:title="@string/preferences_category_advanced"
+-        android:key="@string/pref_key_advanced"
++    <androidx.preference.PreferenceCategory
++        android:title="@string/preferences_site_settings"
+         android:layout="@layout/preference_category_no_icon_style">
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_addons"
++            android:key="@string/pref_key_accessibility"
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_extensions" />
++            android:title="@string/preferences_accessibility" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_install_local_addon"
++            android:key="@string/pref_key_language"
++            app:iconSpaceReserved="false"
++            android:title="@string/preferences_language" />
++
++        <androidx.preference.Preference
++            android:key="@string/pref_key_translation"
+             app:iconSpaceReserved="false"
+             app:isPreferenceVisible="false"
+-            android:title="@string/preferences_install_local_extension" />
++            android:title="@string/preferences_translations" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_override_amo_collection"
++            android:key="@string/pref_key_page_summaries"
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_customize_extension_collection" />
++            android:title="@string/preferences_page_summaries" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_link_sharing"
++            android:key="@string/pref_key_ai_controls"
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_link_sharing" />
++            app:isPreferenceVisible="false"
++            android:title="@string/preferences_ai_controls" />
+ 
+         <androidx.preference.Preference
+             android:key="@string/pref_key_open_links_in_apps"
+@@ -207,9 +214,15 @@
+             app:iconSpaceReserved="false" />
+ 
+         <androidx.preference.Preference
+-            android:key="@string/pref_key_downloads"
++            android:key="@string/pref_key_link_sharing"
+             app:iconSpaceReserved="false"
+-            android:title="@string/preferences_downloads_2" />
++            android:title="@string/preferences_link_sharing" />
++    </androidx.preference.PreferenceCategory>
++
++    <PreferenceCategory
++        android:title="@string/preferences_category_advanced"
++        android:key="@string/pref_key_advanced"
++        android:layout="@layout/preference_category_no_icon_style">
+ 
+         <androidx.preference.Preference
+             android:key="@string/pref_key_firefox_labs"
 diff --git a/mobile/android/fenix/app/src/nightly/res/drawable/ic_firefox.xml b/mobile/android/fenix/app/src/nightly/res/drawable/ic_firefox.xml
 index 1c314bf1..3c42f547 100644
 --- a/mobile/android/fenix/app/src/nightly/res/drawable/ic_firefox.xml
