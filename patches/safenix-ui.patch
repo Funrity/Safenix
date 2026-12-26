@@ -233,7 +233,7 @@ index 935469de..65e19953 100644
  
  /** Returns an OLED dark Material color scheme mapped from Acorn. */
 diff --git a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt
-index 19c2ae2c..3ce9b5fa 100644
+index 19c2ae2c..45ca7c25 100644
 --- a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt
 +++ b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserEditToolbar.kt
 @@ -4,6 +4,10 @@
@@ -247,15 +247,7 @@ index 19c2ae2c..3ce9b5fa 100644
  import androidx.appcompat.content.res.AppCompatResources
  import androidx.compose.foundation.background
  import androidx.compose.foundation.layout.Box
-@@ -83,6 +87,7 @@ fun BrowserEditToolbar(
-     onUrlEdit: (BrowserToolbarQuery) -> Unit = {},
-     onUrlCommitted: (String) -> Unit = {},
-     onInteraction: (BrowserToolbarEvent) -> Unit,
-+    onCancel: (() -> Unit)? = null,
- ) {
-     Surface(color = backgroundColor) {
-         Box(
-@@ -92,12 +97,15 @@ fun BrowserEditToolbar(
+@@ -92,12 +96,15 @@ fun BrowserEditToolbar(
                      testTagsAsResourceId = true
                  }
          ) {
@@ -275,24 +267,16 @@ index 19c2ae2c..3ce9b5fa 100644
                          .background(color = MaterialTheme.colorScheme.surfaceContainerHighest),
                  verticalAlignment = Alignment.CenterVertically,
              ) {
-@@ -122,6 +130,15 @@ fun BrowserEditToolbar(
+@@ -122,6 +129,7 @@ fun BrowserEditToolbar(
                      onInteraction = onInteraction,
                  )
              }
-+                if (onCancel != null) {
-+                    Text(
-+                        text = stringResource(android.R.string.cancel),
-+                        color = MaterialTheme.colorScheme.primary,
-+                        maxLines = 1,
-+                        modifier = Modifier.clickable(onClick = onCancel).padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-+                    )
-+                }
 +            }
  
              if (showDivider) {
                  HorizontalDivider(
 diff --git a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserToolbar.kt b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserToolbar.kt
-index 16250c97..8702aab5 100644
+index 16250c97..a53f64f6 100644
 --- a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserToolbar.kt
 +++ b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/BrowserToolbar.kt
 @@ -4,6 +4,7 @@
@@ -303,14 +287,6 @@ index 16250c97..8702aab5 100644
  import androidx.compose.material3.DividerDefaults
  import androidx.compose.material3.ExperimentalMaterial3Api
  import androidx.compose.material3.MaterialTheme
-@@ -84,6 +85,7 @@ fun BrowserToolbar(
-             onUrlCommitted = { text -> store.dispatch(CommitUrl(text)) },
-             onUrlEdit = { store.dispatch(SearchQueryUpdated(it)) },
-             onInteraction = { store.dispatch(it) },
-+            onCancel = { store.dispatch(ExitEditMode) },
-         )
-     } else {
-         val displayToolbar =
 diff --git a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/NavigationBar.kt b/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/NavigationBar.kt
 index ee41db7c..f89cef23 100644
 --- a/mobile/android/android-components/components/compose/browser-toolbar/src/main/java/mozilla/components/compose/browser/toolbar/NavigationBar.kt
@@ -1775,7 +1751,7 @@ index c9b25ec0..c1bd8377 100644
                  id = QUIT_GROUP_ID,
                  presentationMode = Row,
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt
-index c4dbfe2e..dbc940d7 100644
+index c4dbfe2e..dab9a59c 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/components/toolbar/BrowserToolbarMiddleware.kt
 @@ -4,6 +4,7 @@
@@ -1797,7 +1773,15 @@ index c4dbfe2e..dbc940d7 100644
              is AddBookmarkClicked -> {
                  browserStore.state.selectedTab?.let { selectedTab ->
                      scope.launch(ioDispatcher) {
-@@ -854,6 +859,7 @@ class BrowserToolbarMiddleware(
+@@ -792,6 +797,7 @@ class BrowserToolbarMiddleware(
+ 
+     private fun buildStartPageActions(): List<Action> {
+         return listOf(
++                ToolbarActionConfig(ToolbarAction.Menu),
+                 ToolbarActionConfig(ToolbarAction.SiteInfo) {
+                     !browserScreenStore.state.readerModeStatus.isActive
+                 }
+@@ -854,6 +860,7 @@ class BrowserToolbarMiddleware(
                  ToolbarActionConfig(ToolbarAction.Share) {
                      isWideScreen && !tabStripEnabled && !shareShortcutEnabled
                  },
@@ -1805,18 +1789,75 @@ index c4dbfe2e..dbc940d7 100644
              )
              .filter { config ->
                  config.isVisible()
-@@ -914,7 +920,9 @@ class BrowserToolbarMiddleware(
+@@ -879,9 +886,6 @@ class BrowserToolbarMiddleware(
+                 ToolbarActionConfig(ToolbarAction.TabCounter) {
+                     !shouldUseExpandedToolbar || !isTallWindow || isWideWindow
+                 },
+-                ToolbarActionConfig(ToolbarAction.Menu) {
+-                    !shouldUseExpandedToolbar || !isTallWindow || isWideWindow
+-                },
+             )
+ 
+         return configs.mapNotNull { config ->
+@@ -913,26 +917,35 @@ class BrowserToolbarMiddleware(
+         val isWideWindow = isWideScreen()
          val isTallWindow = isTallScreen()
          val shouldUseExpandedToolbar = settings.shouldUseExpandedToolbar
-         val primarySlotAction =
+-        val primarySlotAction =
 -            ShortcutType.fromValue(settings.toolbarExpandedShortcutKey)?.toToolbarAction(false) ?: getBookmarkAction()
-+            ShortcutType.fromValue(settings.toolbarExpandedShortcutKey)
-+                ?.takeUnless { it == ShortcutType.BOOKMARK }
-+                ?.toToolbarAction(false) ?: ToolbarAction.OpenBookmarks
- 
+-
++        // Safari's toolbar: back, forward, share, bookmarks, tabs.
          return listOf(
-                 ToolbarActionConfig(primarySlotAction) { shouldUseExpandedToolbar && isTallWindow && !isWideWindow },
-@@ -1242,7 +1250,10 @@ class BrowserToolbarMiddleware(
+-                ToolbarActionConfig(primarySlotAction) { shouldUseExpandedToolbar && isTallWindow && !isWideWindow },
+-                ToolbarActionConfig(ToolbarAction.Share) { shouldUseExpandedToolbar && isTallWindow && !isWideWindow },
+-                ToolbarActionConfig(ToolbarAction.NewTab) { shouldUseExpandedToolbar && isTallWindow && !isWideWindow },
+-                ToolbarActionConfig(ToolbarAction.TabCounter) {
+-                    shouldUseExpandedToolbar && isTallWindow && !isWideWindow
+-                },
+-                ToolbarActionConfig(ToolbarAction.Menu) { shouldUseExpandedToolbar && isTallWindow && !isWideWindow },
++                ToolbarAction.Back,
++                ToolbarAction.Forward,
++                ToolbarAction.Share,
++                ToolbarAction.OpenBookmarks,
++                ToolbarAction.TabCounter,
+             )
++            .map { ToolbarActionConfig(it) { shouldUseExpandedToolbar && isTallWindow && !isWideWindow } }
+             .filter { config ->
+                 config.isVisible()
+             }
+             .map { config ->
+-                buildAction(config.action, Source.NavigationBar)
++                if (config.action == ToolbarAction.TabCounter) {
++                    buildTabsButton(Source.NavigationBar)
++                } else {
++                    buildAction(config.action, Source.NavigationBar)
++                }
+             }
+     }
+ 
++    private fun buildTabsButton(source: Source) =
++        ActionButtonRes(
++            drawableResId = R.drawable.safenix_ic_tabs_24,
++            contentDescription = R.string.safenix_tabs,
++            onClick = TabCounterClicked(source),
++            onLongClick = buildTabCounterMenu(source, settings.toolbarPosition),
++        )
++
+     private suspend fun updateNavigationActions(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
+         store.dispatch(NavigationActionsUpdated(buildNavigationActions()))
+     }
+@@ -1232,9 +1245,7 @@ class BrowserToolbarMiddleware(
+                     if (ShortcutType.fromValue(settings.activeSimpleToolbarShortcutKey) == ShortcutType.BACK) {
+                         updateEndBrowserActions(store)
+                     }
+-                    if (ShortcutType.fromValue(settings.toolbarExpandedShortcutKey) == ShortcutType.BACK) {
+-                        updateNavigationActions(store)
+-                    }
++                    updateNavigationActions(store)
+                 }
+         }
+     }
+@@ -1242,7 +1253,10 @@ class BrowserToolbarMiddleware(
      private fun observePageRefreshUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
          browserStore.observeWhileActive {
              distinctUntilChangedBy { it.selectedTab?.content?.loading == true }
@@ -1828,7 +1869,7 @@ index c4dbfe2e..dbc940d7 100644
          }
      }
  
-@@ -1298,6 +1309,7 @@ class BrowserToolbarMiddleware(
+@@ -1298,6 +1312,7 @@ class BrowserToolbarMiddleware(
          Share,
          Homepage,
          Summarize,
@@ -1836,7 +1877,16 @@ index c4dbfe2e..dbc940d7 100644
      }
  
      private data class ToolbarActionConfig(
-@@ -1548,6 +1560,13 @@ class BrowserToolbarMiddleware(
+@@ -1382,7 +1397,7 @@ class BrowserToolbarMiddleware(
+ 
+             ToolbarAction.Menu ->
+                 ActionButtonRes(
+-                    drawableResId = iconsR.drawable.mozac_ic_more_vertical_round_24,
++                    drawableResId = R.drawable.safenix_ic_page_menu_24,
+                     contentDescription = R.string.content_description_menu,
+                     highlighted =
+                         menuCustomizationRepository.isMenuHighlightCustomizationRead(
+@@ -1548,6 +1563,13 @@ class BrowserToolbarMiddleware(
                  }
              }
  
@@ -2243,7 +2293,7 @@ index 00000000..7b09ed37
 +    )
 +}
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
-index 512f226f..ff117bf1 100644
+index 512f226f..6c7731a3 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/home/toolbar/BrowserToolbarMiddleware.kt
 @@ -4,6 +4,8 @@
@@ -2283,7 +2333,7 @@ index 512f226f..ff117bf1 100644
                      title = null,
                      url = null,
                      contextualMenuOptions = listOf(PasteFromClipboard, LoadFromClipboard),
-@@ -444,12 +448,14 @@ class BrowserToolbarMiddleware(
+@@ -444,14 +448,9 @@ class BrowserToolbarMiddleware(
      private fun isSpeechRecognitionAvailable() =
          Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(uiContext.packageManager) != null
  
@@ -2294,28 +2344,90 @@ index 512f226f..ff117bf1 100644
 -                selectedSearchEngine = selectedSearchEngine,
 -                searchEngineShortcuts = browserStore.state.search.searchEngineShortcuts,
 -                resources = uiContext.resources,
-+        // Like Safari, the start page field only shows a magnifier; engines are picked while typing.
-+        return listOf(
-+            ActionButtonRes(
-+                drawableResId = iconsR.drawable.mozac_ic_search_24,
-+                contentDescription = R.string.search_hint,
-+                onClick = OriginClicked,
-             )
-         )
+-            )
+-        )
++        return listOf(buildHomeAction(HomeToolbarAction.Menu, Source.AddressBar.PageStart))
      }
-@@ -516,8 +522,9 @@ class BrowserToolbarMiddleware(
+ 
+     private fun buildStartBrowserActions(): List<Action> =
+@@ -483,9 +482,6 @@ class BrowserToolbarMiddleware(
+                 HomeToolbarActionConfig(HomeToolbarAction.TabCounter) {
+                     !shouldUseExpandedToolbar || !isTallWindow || isWideWindow
+                 },
+-                HomeToolbarActionConfig(HomeToolbarAction.Menu) {
+-                    !shouldUseExpandedToolbar || !isTallWindow || isWideWindow
+-                },
+             )
+             .filter { config ->
+                 config.isVisible()
+@@ -515,35 +511,35 @@ class BrowserToolbarMiddleware(
+         val isWideWindow = isWideScreen()
          val isTallWindow = isTallScreen()
          val shouldUseExpandedToolbar = settings.shouldUseExpandedToolbar
-         val primarySlotAction =
+-        val primarySlotAction =
 -            ShortcutType.fromValue(settings.toolbarExpandedShortcutKey)?.toHomeToolbarAction()
 -                ?: HomeToolbarAction.FakeBookmark
-+            ShortcutType.fromValue(settings.toolbarExpandedShortcutKey)
-+                ?.takeUnless { it == ShortcutType.BOOKMARK }
-+                ?.toHomeToolbarAction() ?: HomeToolbarAction.OpenBookmarks
- 
+-
++        // Safari's toolbar: back, forward, share, bookmarks, tabs.
          return listOf(
-                 HomeToolbarActionConfig(primarySlotAction) {
-@@ -677,6 +684,7 @@ class BrowserToolbarMiddleware(
+-                HomeToolbarActionConfig(primarySlotAction) {
+-                    shouldUseExpandedToolbar && isTallWindow && !isWideWindow
+-                },
+-                HomeToolbarActionConfig(HomeToolbarAction.FakeShare) {
+-                    shouldUseExpandedToolbar && isTallWindow && !isWideWindow
+-                },
+-                HomeToolbarActionConfig(HomeToolbarAction.NewTab) {
+-                    shouldUseExpandedToolbar && isTallWindow && !isWideWindow
+-                },
+-                HomeToolbarActionConfig(HomeToolbarAction.TabCounter) {
+-                    shouldUseExpandedToolbar && isTallWindow && !isWideWindow
+-                },
+-                HomeToolbarActionConfig(HomeToolbarAction.Menu) {
+-                    shouldUseExpandedToolbar && isTallWindow && !isWideWindow
+-                },
++                HomeToolbarAction.Back,
++                HomeToolbarAction.Forward,
++                HomeToolbarAction.FakeShare,
++                HomeToolbarAction.OpenBookmarks,
++                HomeToolbarAction.TabCounter,
+             )
++            .map { HomeToolbarActionConfig(it) { shouldUseExpandedToolbar && isTallWindow && !isWideWindow } }
+             .filter { config ->
+                 config.isVisible()
+             }
+             .map { config ->
+-                buildHomeAction(config.action, Source.NavigationBar)
++                if (config.action == HomeToolbarAction.TabCounter) {
++                    buildTabsButton(Source.NavigationBar)
++                } else {
++                    buildHomeAction(config.action, Source.NavigationBar)
++                }
+             }
+     }
+ 
++    private fun buildTabsButton(source: Source) =
++        ActionButtonRes(
++            drawableResId = R.drawable.safenix_ic_tabs_24,
++            contentDescription = R.string.safenix_tabs,
++            onClick = TabCounterClicked(source),
++            onLongClick = buildTabCounterMenu(source),
++        )
++
+     private fun buildTabCounterMenu(source: Source): CombinedEventAndMenu? {
+         val currentBrowsingMode = browsingModeManager.mode
+ 
+@@ -615,9 +611,7 @@ class BrowserToolbarMiddleware(
+             }
+                 .collect {
+                     updateStartBrowserActions(store)
+-                    if (ShortcutType.fromValue(settings.toolbarExpandedShortcutKey) == ShortcutType.BACK) {
+-                        updateNavigationActions(store)
+-                    }
++                    updateNavigationActions(store)
+                 }
+         }
+     }
+@@ -677,6 +671,7 @@ class BrowserToolbarMiddleware(
          FakeBack,
          Forward,
          FakeSummarize,
@@ -2323,7 +2435,16 @@ index 512f226f..ff117bf1 100644
      }
  
      private data class HomeToolbarActionConfig(
-@@ -767,6 +775,13 @@ class BrowserToolbarMiddleware(
+@@ -751,7 +746,7 @@ class BrowserToolbarMiddleware(
+ 
+             HomeToolbarAction.Menu ->
+                 ActionButtonRes(
+-                    drawableResId = iconsR.drawable.mozac_ic_more_vertical_round_24,
++                    drawableResId = R.drawable.safenix_ic_page_menu_24,
+                     contentDescription = R.string.content_description_menu,
+                     highlighted =
+                         menuCustomizationRepository.isMenuHighlightCustomizationRead(
+@@ -767,6 +762,13 @@ class BrowserToolbarMiddleware(
                      onClick = MenuClicked(source),
                  )
  
@@ -2513,6 +2634,194 @@ index f6de688a..d6648ae0 100644
              actionButton =
                  MenuItemActionButton(
                      icon = iconsR.drawable.mozac_ic_chevron_right_24,
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt
+index 2a3755f5..bc034511 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/BrowserToolbarSearchMiddleware.kt
+@@ -393,26 +393,14 @@ class BrowserToolbarSearchMiddleware(
+         store.dispatch(HintUpdated(hintRes))
+     }
+ 
+-    /** Synchronously update the toolbar with a new search selector. */
++    /** Safari's search field has no engine selector; the engine is chosen in Settings. */
++    @Suppress("UNUSED_PARAMETER", "UnusedParameter")
+     private fun updateSearchSelectorMenu(
+         store: Store<BrowserToolbarState, BrowserToolbarAction>,
+         selectedSearchEngine: SearchEngine?,
+         searchEngineShortcuts: List<SearchEngine>,
+     ) {
+-        val searchSelector =
+-            buildSearchSelector(
+-                selectedSearchEngine,
+-                searchEngineShortcuts,
+-                uiContext.resources,
+-            )
+-        store.dispatch(
+-            SearchActionsStartUpdated(
+-                when (searchSelector == null) {
+-                    true -> emptyList()
+-                    else -> listOf(searchSelector)
+-                }
+-            )
+-        )
++        store.dispatch(SearchActionsStartUpdated(emptyList()))
+     }
+ 
+     private fun buildAutocompleteProvidersList(selectedSearchEngine: SearchEngine?): List<AutocompleteProvider> {
+@@ -528,12 +516,11 @@ class BrowserToolbarSearchMiddleware(
+         }
+     }
+ 
++    @Suppress("UNUSED_PARAMETER", "UnusedParameter")
+     private fun buildSearchEndPageActions(
+         queryText: String,
+         selectedSearchEngine: SearchEngine?,
+     ): List<Action> = buildList {
+-        val isValidSearchEngine = selectedSearchEngine?.isGeneral == true || selectedSearchEngine?.type == CUSTOM
+-
+         if (settings.shouldShowVoiceSearch && isSpeechRecognitionAvailableForSearch()) {
+             add(
+                 ActionButtonRes(
+@@ -552,39 +539,6 @@ class BrowserToolbarSearchMiddleware(
+                     onClick = ClearSearchClicked,
+                 )
+             )
+-        } else if (isValidSearchEngine) {
+-            add(buildCameraAction(selectedSearchEngine))
+-        }
+-    }
+-
+-    private fun buildCameraAction(selectedSearchEngine: SearchEngine?): ActionButtonRes {
+-        val isLensEnabled = settings.googleLensIntegrationEnabled && settings.googleLensIntegrationUserEnabled
+-
+-        if (!isLensEnabled || browsingModeManager.mode.isPrivate || !selectedSearchEngine.isGoogleSearchEngine()) {
+-            return ActionButtonRes(
+-                drawableResId = iconsR.drawable.mozac_ic_qr_code_24,
+-                contentDescription = qrR.string.mozac_feature_qr_scanner,
+-                state = ActionButton.State.DEFAULT,
+-                onClick = QrScannerClicked,
+-            )
+-        }
+-
+-        // Both icons open the Lens camera, which reopens in the mode the user last selected.
+-        return when (settings.lensCameraLastMode) {
+-            CameraMode.LENS ->
+-                ActionButtonRes(
+-                    drawableResId = iconsR.drawable.mozac_ic_logo_google_lens_24,
+-                    contentDescription = R.string.lens_search_content_description,
+-                    state = ActionButton.State.DEFAULT,
+-                    onClick = LensButtonClicked,
+-                )
+-            CameraMode.QR ->
+-                ActionButtonRes(
+-                    drawableResId = iconsR.drawable.mozac_ic_qr_code_24,
+-                    contentDescription = qrR.string.mozac_feature_qr_scanner,
+-                    state = ActionButton.State.DEFAULT,
+-                    onClick = LensButtonClicked,
+-                )
+         }
+     }
+ 
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/FenixSearchMiddleware.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/FenixSearchMiddleware.kt
+index d5fd79d8..42de33fe 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/FenixSearchMiddleware.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/FenixSearchMiddleware.kt
+@@ -286,8 +286,9 @@ class FenixSearchMiddleware(
+     /** Whether trending searches, recent searches or shortcuts should be shown before the user types anything. */
+     private fun shouldShowZeroStateSuggestions(state: SearchFragmentState) =
+         with(state) {
+-            (showTrendingSearches || showRecentSearches || showShortcutsSuggestions) &&
+-                (searchStartedForCurrentUrl || settings.enableHomepageTrendingRecentSearch)
++            showRecentSearches ||
++                ((showTrendingSearches || showShortcutsSuggestions) &&
++                    (searchStartedForCurrentUrl || settings.enableHomepageTrendingRecentSearch))
+         }
+ 
+     /** Check if new search suggestions should be shown based on the current search query. */
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt
+index 739b669f..f2be8306 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/search/awesomebar/AwesomeBarComposable.kt
+@@ -4,6 +4,17 @@
+ 
+ package org.mozilla.fenix.search.awesomebar
+ 
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBarsPadding
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material3.Icon
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import mozilla.components.ui.icons.R as iconsR
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.gestures.detectTapGestures
+ import androidx.compose.foundation.layout.Box
+@@ -117,9 +128,44 @@ class AwesomeBarComposable(
+      * [Composable] fully integrated with [BrowserStore] and [BrowserToolbarStore] that will show search suggestions
+      * whenever the users edits the current query in the toolbar.
+      */
+-    @Suppress("LongMethod", "CyclomaticComplexMethod", "CognitiveComplexMethod")
+     @Composable
+     fun SearchSuggestions() {
++        val isSearchActive = appStore.observeAsComposableState { it.searchState.isSearchActive }.value
++        if (isSearchActive) {
++            // Safari's search screen: a round close button on top, suggestions underneath.
++            Column(modifier.background(MaterialTheme.colorScheme.surface).fillMaxSize()) {
++                Box(
++                    modifier =
++                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
++                    contentAlignment = Alignment.CenterEnd,
++                ) {
++                    Box(
++                        modifier =
++                            Modifier.size(32.dp)
++                                .clip(CircleShape)
++                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
++                                .clickable(onClickLabel = stringResource(android.R.string.cancel)) {
++                                    appStore.dispatch(SearchEnded)
++                                },
++                        contentAlignment = Alignment.Center,
++                    ) {
++                        Icon(
++                            painter = painterResource(iconsR.drawable.mozac_ic_cross_20),
++                            contentDescription = stringResource(android.R.string.cancel),
++                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
++                        )
++                    }
++                }
++                SuggestionsContent(Modifier.weight(1f))
++            }
++        } else {
++            SuggestionsContent(modifier)
++        }
++    }
++
++    @Suppress("LongMethod", "CyclomaticComplexMethod", "CognitiveComplexMethod")
++    @Composable
++    private fun SuggestionsContent(modifier: Modifier) {
+         val deleteHistoryDelegate =
+             remember(activity.getRootView(), searchStore) {
+                 activity.getRootView()?.let {
+diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/CustomizationFragment.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/CustomizationFragment.kt
+index da69625b..0cba81aa 100644
+--- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/CustomizationFragment.kt
++++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/CustomizationFragment.kt
+@@ -189,6 +189,11 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
+         val category = requirePreference<PreferenceCategory>(R.string.pref_key_customization_category_toolbar_shortcut)
+         val settings = requireComponents.settings
+         val isExpandedToolbarEnabled = settings.shouldUseExpandedToolbar && isTallWindow() && !isWideWindow()
++        // The Safari-style bottom toolbar has a fixed set of buttons.
++        if (isExpandedToolbarEnabled) {
++            category.isVisible = false
++            return
++        }
+         val isAnyShortcutSelectedForSimpleToolbar = settings.toolbarSimpleShortcutKey != ShortcutType.NONE.value
+ 
+         val shortcutPreference =
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/IPProtectionScreen.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/IPProtectionScreen.kt
 index 6fbba50a..51121bc6 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/settings/IPProtectionScreen.kt
@@ -2784,7 +3093,7 @@ index 4be191fe..c1e018ce 100644
              },
              divider = {},
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/fab/TabManagerFloatingToolbar.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/fab/TabManagerFloatingToolbar.kt
-index 501c0104..4a9ed78a 100644
+index 501c0104..ec150aa7 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/fab/TabManagerFloatingToolbar.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/fab/TabManagerFloatingToolbar.kt
 @@ -4,6 +4,14 @@
@@ -2810,7 +3119,7 @@ index 501c0104..4a9ed78a 100644
      onOpenNewNormalTabClicked: () -> Unit,
      onOpenNewPrivateTabClicked: () -> Unit,
      onSyncedTabsFabClicked: () -> Unit,
-@@ -94,53 +103,102 @@ internal fun TabManagerFloatingToolbar(
+@@ -94,53 +103,99 @@ internal fun TabManagerFloatingToolbar(
          enter = fadeIn(),
          exit = fadeOut(),
      ) {
@@ -2883,9 +3192,6 @@ index 501c0104..4a9ed78a 100644
 +                            },
 +                            onAccountSettingsClick = onAccountSettingsClick,
 +                            onDeleteAllTabsClick = onDeleteAllTabsClick,
-+                            onSearchClicked = {
-+                                onAction(TabsTrayAction.TabSearchClicked)
-+                            },
 +                        )
 +                    }
 +                    TextButton(
@@ -2952,7 +3258,15 @@ index 501c0104..4a9ed78a 100644
                      },
                  )
              }
-@@ -180,20 +238,8 @@ private fun FloatingToolbarActions(
+@@ -160,7 +215,6 @@ private fun FloatingToolbarActions(
+     onNewTabGroupClick: () -> Unit,
+     onAccountSettingsClick: () -> Unit,
+     onDeleteAllTabsClick: () -> Unit,
+-    onSearchClicked: () -> Unit,
+ ) {
+     var showBottomAppBarMenu by remember { mutableStateOf(false) }
+     var showCloseAllTabsDialog by remember { mutableStateOf(false) }
+@@ -180,34 +234,8 @@ private fun FloatingToolbarActions(
              onDeleteAllTabsClick = { showCloseAllTabsDialog = true },
          )
  
@@ -2970,12 +3284,26 @@ index 501c0104..4a9ed78a 100644
 -            modifier = Modifier.padding(all = FirefoxTheme.layout.space.static100),
 -            horizontalArrangement = Arrangement.spacedBy(FirefoxTheme.layout.space.static50),
 -        ) {
+-            if (state.searchIconVisible) {
+-                IconButton(
+-                    onClick = onSearchClicked,
+-                    contentDescription = stringResource(id = R.string.tab_manager_open_tab_search),
+-                    modifier = Modifier.testTag(TabsTrayTestTag.TAB_SEARCH_ICON),
+-                    enabled = state.searchIconEnabled,
+-                ) {
+-                    Icon(
+-                        painter = painterResource(iconsR.drawable.mozac_ic_search_24),
+-                        contentDescription = null,
+-                    )
+-                }
+-            }
+-
 +    Box {
 +        Row {
-             if (state.searchIconVisible) {
-                 IconButton(
-                     onClick = onSearchClicked,
-@@ -258,8 +304,6 @@ internal fun FloatingToolbarFAB(
+             IconButton(
+                 onClick = {
+                     onMenuShown()
+@@ -258,8 +286,6 @@ internal fun FloatingToolbarFAB(
  
      @DrawableRes val icon: Int
      val contentDescription: String
@@ -2984,7 +3312,7 @@ index 501c0104..4a9ed78a 100644
      val onClick: () -> Unit
      var iconModifier: Modifier = Modifier
  
-@@ -290,33 +334,22 @@ internal fun FloatingToolbarFAB(
+@@ -290,33 +316,22 @@ internal fun FloatingToolbarFAB(
                      onSyncedTabsFabClicked()
                  }
              }
@@ -3043,7 +3371,7 @@ index 9842e646..de686094 100644
  
  /**
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabitems/TabGridTabItem.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabitems/TabGridTabItem.kt
-index 21677109..0421b808 100644
+index 21677109..59c8894e 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabitems/TabGridTabItem.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabitems/TabGridTabItem.kt
 @@ -4,6 +4,9 @@
@@ -3056,7 +3384,15 @@ index 21677109..0421b808 100644
  import androidx.compose.foundation.Image
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
-@@ -197,71 +200,58 @@ private fun TabContent(
+@@ -177,6 +180,7 @@ private fun TabContent(
+                 .tabItemGridInteractionAnimation(interactionState = interactionState)
+                 .testTag(TabsTrayTestTag.TAB_ITEM_ROOT)
+     ) {
++        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+         Card(
+             modifier =
+                 Modifier.fillMaxWidth()
+@@ -197,71 +201,58 @@ private fun TabContent(
              colors = CardDefaults.cardColors(containerColor = tabGridItemContainerColor(selectionState)),
          ) {
              Column(modifier = Modifier.aspectRatio(gridItemAspectRatio)) {
@@ -3067,7 +3403,7 @@ index 21677109..0421b808 100644
 -                )
 +                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
 +                    Card(
-+                        modifier = Modifier.fillMaxSize().padding(FirefoxTheme.layout.space.static50),
++                        modifier = Modifier.fillMaxSize(),
 +                        shape = thumbnailShape,
 +                    ) {
 +                        Box {
@@ -3080,6 +3416,10 @@ index 21677109..0421b808 100644
 +                            MediaPlaybackIndicator(isMediaActive = tab.isMediaActive)
 +                        }
 +                    }
++
++                    Box(
++                        modifier =
++                            Modifier.align(Alignment.TopEnd)
  
 -                Card(
 -                    modifier =
@@ -3092,10 +3432,6 @@ index 21677109..0421b808 100644
 -                ) {
 -                    Box {
 -                        Thumbnail(
-+                    Box(
-+                        modifier =
-+                            Modifier.align(Alignment.TopEnd)
-+                                
 +                    ) {
 +                        UtilityIcon(
                              tab = tab,
@@ -3107,11 +3443,12 @@ index 21677109..0421b808 100644
 -                        MediaPlaybackIndicator(isMediaActive = tab.isMediaActive)
                      }
                  }
- 
+-
 -                Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static50))
-+                Header(tab = tab)
              }
          }
++        Header(tab = tab)
++        }
      }
  }
  
@@ -3153,7 +3490,7 @@ index 21677109..0421b808 100644
      }
  }
  
-@@ -330,6 +320,13 @@ private fun CloseButton(
+@@ -330,6 +321,13 @@ private fun CloseButton(
          Icon(
              painter = painterResource(id = iconsR.drawable.mozac_ic_cross_20),
              contentDescription = null,
@@ -3181,12 +3518,56 @@ index 41118214..64eaf1aa 100644
  
  private const val TAB_GRID_LANDSCAPE_WIDTH_THRESHOLD_1 = 600
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabstray/TabsTray.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabstray/TabsTray.kt
-index 47b18c7c..bdb388e0 100644
+index 47b18c7c..893cf228 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabstray/TabsTray.kt
 +++ b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/tabstray/ui/tabstray/TabsTray.kt
-@@ -207,9 +207,10 @@ fun TabsTray(
+@@ -4,6 +4,27 @@
+ 
+ package org.mozilla.fenix.tabstray.ui.tabstray
+ 
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBarsPadding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.unit.dp
++import mozilla.components.ui.icons.R as iconsR
++import org.mozilla.fenix.R
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.core.tween
+ import androidx.compose.animation.fadeIn
+@@ -192,6 +213,13 @@ fun TabsTray(
+             )
+         },
+         topBar = {
++            Column {
++                if (state.searchIconVisible) {
++                    SearchTabsField(
++                        enabled = state.searchIconEnabled,
++                        onClick = { onAction(TabsTrayAction.TabSearchClicked) },
++                    )
++                }
+             TabsTrayBanner(
+                 state = state,
+                 onAction = onAction,
+@@ -206,10 +234,12 @@ fun TabsTray(
+                 onTabAutoCloseBannerDismiss = onTabAutoCloseBannerDismiss,
                  onTabAutoCloseBannerShown = onTabAutoCloseBannerShown,
              )
++            }
          },
 -        floatingActionButton = {
 +        bottomBar = {
@@ -3196,7 +3577,7 @@ index 47b18c7c..bdb388e0 100644
                  onAction = onAction,
                  onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
                  onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
-@@ -220,7 +221,6 @@ fun TabsTray(
+@@ -220,7 +250,6 @@ fun TabsTray(
                  onDeleteAllTabsClick = onDeleteAllTabsClick,
              )
          },
@@ -3204,6 +3585,53 @@ index 47b18c7c..bdb388e0 100644
      ) { paddingValues ->
          AnimatedVisibility(
              visible = state.hasTabDataLoaded,
+@@ -239,7 +268,7 @@ fun TabsTray(
+                             inactiveTabsState = state.inactiveTabs,
+                             selectionMode = state.mode,
+                             tabsTrayConfig = state.config,
+-                            displayTabGroupOnboarding = state.shouldShowTabGroupOnboarding,
++                            displayTabGroupOnboarding = false,
+                             enteringGroupId = state.tabGroupState.enteringGroupId,
+                             onTabClose = onTabClose,
+                             shouldShowInactiveTabsAutoCloseDialog = state.inactiveTabs.showAutoCloseDialog,
+@@ -589,3 +618,37 @@ private fun generateFakeSyncedTab(
+             inactive = false,
+         ),
+     )
++
++/** Safari's "Search Tabs" field above the grid. */
++@Composable
++private fun SearchTabsField(
++    enabled: Boolean,
++    onClick: () -> Unit,
++) {
++    Row(
++        modifier =
++            Modifier.statusBarsPadding()
++                .padding(horizontal = 16.dp, vertical = 8.dp)
++                .fillMaxWidth()
++                .height(36.dp)
++                .clip(RoundedCornerShape(10.dp))
++                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
++                .clickable(enabled = enabled, onClick = onClick)
++                .testTag(TabsTrayTestTag.TAB_SEARCH_ICON)
++                .padding(horizontal = 8.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Icon(
++            painter = painterResource(iconsR.drawable.mozac_ic_search_24),
++            contentDescription = null,
++            modifier = Modifier.size(18.dp),
++            tint = MaterialTheme.colorScheme.onSurfaceVariant,
++        )
++        Spacer(Modifier.width(6.dp))
++        Text(
++            text = stringResource(R.string.safenix_search_tabs),
++            style = MaterialTheme.typography.bodyLarge,
++            color = MaterialTheme.colorScheme.onSurfaceVariant,
++        )
++    }
++}
 diff --git a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/utils/Settings.kt b/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/utils/Settings.kt
 index 35ac0128..5cffb137 100644
 --- a/mobile/android/fenix/app/src/main/java/org/mozilla/fenix/utils/Settings.kt
@@ -11006,6 +11434,33 @@ index 00000000..f476bbdf
 +        android:strokeLineCap="round"
 +        android:strokeLineJoin="round" />
 +</vector>
+diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_page_menu_24.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_page_menu_24.xml
+new file mode 100644
+index 00000000..314f72ea
+--- /dev/null
++++ b/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_page_menu_24.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp" android:height="24dp"
++    android:viewportWidth="24" android:viewportHeight="24">
++    <path android:pathData="M6,4h12a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2H6a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z" android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
++    <path android:pathData="M8,9.5h8" android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
++    <path android:pathData="M8,14h5" android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
++</vector>
+diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_tabs_24.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_tabs_24.xml
+new file mode 100644
+index 00000000..1f63b952
+--- /dev/null
++++ b/mobile/android/fenix/app/src/main/res/drawable/safenix_ic_tabs_24.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp" android:height="24dp"
++    android:viewportWidth="24" android:viewportHeight="24">
++    <path android:pathData="M10,8h8a2,2 0,0 1,2 2v8a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-8a2,2 0,0 1,2 -2z" android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
++    <path android:pathData="M8,16H6a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2h8a2,2 0,0 1,2 2v2" android:strokeColor="#FF000000" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
++</vector>
 diff --git a/mobile/android/fenix/app/src/main/res/drawable/safenix_launcher_background.xml b/mobile/android/fenix/app/src/main/res/drawable/safenix_launcher_background.xml
 new file mode 100644
 index 00000000..23b8964f
@@ -11353,10 +11808,10 @@ index d6e8d126..b3277216 100644
  </resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml b/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml
 new file mode 100644
-index 00000000..34487747
+index 00000000..709b8030
 --- /dev/null
 +++ b/mobile/android/fenix/app/src/main/res/values-ru/safenix_strings.xml
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,19 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="safenix_favorites">Избранное</string>
@@ -11373,6 +11828,8 @@ index 00000000..34487747
 +    <string name="safenix_page_private">Частные</string>
 +    <string name="safenix_page_groups">Группы</string>
 +    <string name="safenix_page_synced">С устройств</string>
++    <string name="safenix_tabs">Вкладки</string>
++    <string name="safenix_search_tabs">Поиск вкладок</string>
 +</resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values-ru/strings.xml b/mobile/android/fenix/app/src/main/res/values-ru/strings.xml
 index 03761aed..9b239c69 100644
@@ -11594,10 +12051,10 @@ index f080d0ff..41bcafeb 100644
      <string name="pref_key_current_wallpaper_card_color_dark" translatable="false">pref_key_current_wallpaper_card_color_dark</string>
 diff --git a/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml b/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml
 new file mode 100644
-index 00000000..4edc6ed5
+index 00000000..1eb27170
 --- /dev/null
 +++ b/mobile/android/fenix/app/src/main/res/values/safenix_strings.xml
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,19 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="safenix_favorites">Favorites</string>
@@ -11614,6 +12071,8 @@ index 00000000..4edc6ed5
 +    <string name="safenix_page_private">Private</string>
 +    <string name="safenix_page_groups">Tab groups</string>
 +    <string name="safenix_page_synced">From devices</string>
++    <string name="safenix_tabs">Tabs</string>
++    <string name="safenix_search_tabs">Search Tabs</string>
 +</resources>
 diff --git a/mobile/android/fenix/app/src/main/res/values/strings.xml b/mobile/android/fenix/app/src/main/res/values/strings.xml
 index 428a97b2..74ce1a5d 100644
